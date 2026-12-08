@@ -11,6 +11,8 @@ public partial class ArmMount : Node3D
 {
     public Node3D Hand { get; private set; }
     public bool IsAiming => _aimTimer > 0f;
+    /// <summary>When true a weapon animates this arm itself (see Revolver) and Tick leaves it alone.</summary>
+    public bool Manual;
 
     private Quaternion _rest;
     private Vector3 _aimDir = Vector3.Forward;
@@ -45,8 +47,23 @@ public partial class ArmMount : Node3D
         GlobalBasis = Basis.LookingAt(_aimDir, Vector3.Up);
     }
 
+    /// <summary>The arm's world rotation when pointing along dir. upHint picks the roll and avoids a flip when pointing straight down.</summary>
+    public static Quaternion PointingAlong(Vector3 dir, Vector3 upHint)
+    {
+        dir = dir.Normalized();
+        if (Mathf.Abs(dir.Dot(upHint.Normalized())) > 0.98f) upHint = Vector3.Up.Cross(dir).LengthSquared() > 0.01f ? Vector3.Up : Vector3.Forward;
+        return new Quaternion(Basis.LookingAt(dir, upHint).Orthonormalized());
+    }
+
+    public Quaternion GlobalQuat
+    {
+        get => new Quaternion(GlobalBasis.Orthonormalized());
+        set => GlobalBasis = new Basis(value.Normalized());
+    }
+
     public void Tick(float dt)
     {
+        if (Manual) return;
         if (_aimTimer > 0f)
         {
             _aimTimer -= dt;

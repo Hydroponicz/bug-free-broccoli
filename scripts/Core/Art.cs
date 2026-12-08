@@ -187,7 +187,7 @@ public static class Art
     /// <summary>A cowboy hat: brim + crown.</summary>
     public static void Hat(Node3D p, Vector3 pos, Color c, float size = 1f, Vector3? tiltDeg = null)
     {
-        var hat = new Node3D { Position = pos, Scale = Vector3.One * size };
+        var hat = new Node3D { Name = "Hat", Position = pos, Scale = Vector3.One * size };
         if (tiltDeg.HasValue) hat.RotationDegrees = tiltDeg.Value;
         p.AddChild(hat);
         Cyl(hat, 0.42f, 0.42f, 0.05f, c, Vector3.Zero);

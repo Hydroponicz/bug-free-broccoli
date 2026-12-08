@@ -12,6 +12,7 @@ public partial class CameraRig : Node3D
 
     public static float MouseSensitivity = 0.0025f;
     public static float StickSensitivity = 2.5f;
+    public static bool InvertY;
 
     private SpringArm3D _arm;
 
@@ -34,7 +35,7 @@ public partial class CameraRig : Node3D
     {
         if (e is InputEventMouseMotion mm && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
-            Rotate(-mm.Relative.X * MouseSensitivity, -mm.Relative.Y * MouseSensitivity);
+            Rotate(-mm.Relative.X * MouseSensitivity, -mm.Relative.Y * MouseSensitivity * (InvertY ? -1f : 1f));
         }
     }
 
@@ -49,7 +50,7 @@ public partial class CameraRig : Node3D
         float dt = (float)delta;
         var stick = new Vector2(Input.GetJoyAxis(0, JoyAxis.RightX), Input.GetJoyAxis(0, JoyAxis.RightY));
         if (stick.Length() > 0.15f)
-            Rotate(-stick.X * StickSensitivity * dt, -stick.Y * StickSensitivity * dt);
+            Rotate(-stick.X * StickSensitivity * dt, -stick.Y * StickSensitivity * dt * (InvertY ? -1f : 1f));
 
         if (Target != null)
         {

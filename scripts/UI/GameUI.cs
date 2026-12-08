@@ -4,7 +4,7 @@ using Godot;
 
 namespace GravedustGulch;
 
-/// <summary>All 2D UI: HUD, title screen, level-up picker, pause and game-over screens.</summary>
+/// <summary>All 2D UI: HUD, main menu, Options, Almanac, level-up picker, pause and game-over screens.</summary>
 public partial class GameUI : CanvasLayer
 {
     public event Action StartPressed;
@@ -14,10 +14,15 @@ public partial class GameUI : CanvasLayer
     public event Action QuitPressed;
     public event Action<UpgradeOption> UpgradeChosen;
     public event Action ShopCloseRequested;
+    /// <summary>An Almanac "Test it" button: debug commands to run in a run.</summary>
+    public event Action<string> TestRequested;
 
     private Control _root;
     private Control _hud, _title, _levelUp, _pause, _gameOver;
     private ShopMenu _shop;
+    private OptionsMenu _options;
+    private AlmanacMenu _almanac;
+    private Control _returnTo; // the screen Options / Almanac go back to
     private Label _moneyLabel, _traderPrompt, _traderTimer;
     private Control _traderArrow;
     private ProgressBar _hpBar, _xpBar;
@@ -44,6 +49,13 @@ public partial class GameUI : CanvasLayer
         _shop = new ShopMenu();
         _shop.CloseRequested += () => ShopCloseRequested?.Invoke();
         _root.AddChild(_shop);
+        _options = new OptionsMenu();
+        _options.Closed += BackFromSubmenu;
+        _root.AddChild(_options);
+        _almanac = new AlmanacMenu();
+        _almanac.Closed += BackFromSubmenu;
+        _almanac.TestRequested += cmd => { _almanac.Visible = false; TestRequested?.Invoke(cmd); };
+        _root.AddChild(_almanac);
         HideAll();
     }
 
@@ -209,7 +221,34 @@ public partial class GameUI : CanvasLayer
         _announceTween.TweenProperty(_announce, "modulate:a", 0f, 0.8f);
     }
 
-    // ---------- Title ----------
+    // ---------- Options / Almanac (opened from the main menu or the pause menu) ----------
+    public bool SubmenuOpen => _options.Visible || _almanac.Visible;
+
+    public void OpenOptions() => OpenSubmenu(() => _options.Open());
+    public void OpenAlmanac() => OpenSubmenu(() => _almanac.Open());
+
+    private void OpenSubmenu(Action open)
+    {
+        _returnTo = _title.Visible ? _title : _pause.Visible ? _pause : _returnTo;
+        _title.Visible = _pause.Visible = false;
+        open();
+    }
+
+    private void BackFromSubmenu()
+    {
+        _options.Visible = _almanac.Visible = false;
+        if (_returnTo != null) { _returnTo.Visible = true; FocusFirstButton(_returnTo); }
+    }
+
+    /// <summary>Close whichever submenu is open (Esc). Returns false if none was.</summary>
+    public bool CloseSubmenu()
+    {
+        if (_options.Visible) { _options.Close(); return true; }
+        if (_almanac.Visible) { _almanac.Close(); return true; }
+        return false;
+    }
+
+    // ---------- Main menu ----------
     private void BuildTitle()
     {
         _title = FullRect(_root);
@@ -227,6 +266,8 @@ public partial class GameUI : CanvasLayer
         v.AddChild(UiTheme.Label("The dead won't stay buried. Survive till dawn.", 22));
         v.AddChild(new Control { CustomMinimumSize = new Vector2(0, 20) });
         v.AddChild(MakeButton("Ride Out", () => StartPressed?.Invoke()));
+        v.AddChild(MakeButton("Almanac", OpenAlmanac));
+        v.AddChild(MakeButton("Options", OpenOptions));
         v.AddChild(MakeButton("Quit", () => QuitPressed?.Invoke()));
         v.AddChild(new Control { CustomMinimumSize = new Vector2(0, 20) });
         v.AddChild(UiTheme.Label($"v{GameVersion.Current}", 14, new Color(0.7f, 0.62f, 0.5f)));
@@ -290,6 +331,13 @@ public partial class GameUI : CanvasLayer
 
     public override void _UnhandledInput(InputEvent e)
     {
+        if (SubmenuOpen && (e.IsActionPressed(GameInput.Pause) || e.IsActionPressed("ui_cancel")))
+        {
+            // Esc / B backs out of Options or the Almanac before anything else sees it.
+            GetViewport().SetInputAsHandled();
+            CloseSubmenu();
+            return;
+        }
         if (_levelUp.Visible && e is InputEventKey { Pressed: true, Echo: false } key)
         {
             int idx = key.PhysicalKeycode switch { Key.Key1 => 0, Key.Key2 => 1, Key.Key3 => 2, _ => -1 };
@@ -316,6 +364,8 @@ public partial class GameUI : CanvasLayer
         panel.AddChild(v);
         v.AddChild(UiTheme.Label("PAUSED", 44, UiTheme.GoldText));
         v.AddChild(MakeButton("Resume", () => ResumePressed?.Invoke()));
+        v.AddChild(MakeButton("Almanac", OpenAlmanac));
+        v.AddChild(MakeButton("Options", OpenOptions));
         v.AddChild(MakeButton("Restart Run", () => RestartPressed?.Invoke()));
         v.AddChild(MakeButton("Quit to Title", () => TitlePressed?.Invoke()));
         v.AddChild(MakeButton("Quit Game", () => QuitPressed?.Invoke()));
@@ -363,6 +413,8 @@ public partial class GameUI : CanvasLayer
     {
         _hud.Visible = _title.Visible = _levelUp.Visible = _pause.Visible = _gameOver.Visible = false;
         if (_shop != null) _shop.Visible = false;
+        if (_options != null) _options.Visible = false;
+        if (_almanac != null) _almanac.Visible = false;
     }
 
     // ---------- Helpers ----------

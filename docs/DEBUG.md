@@ -46,6 +46,7 @@ command, and it's printed in the console when you click it, so you pick up the c
 | `weaponlevel <weapon> <level>` | Set a weapon to a level: `weaponlevel dynamite 6` |
 | `maxweapons` | Max every weapon you own |
 | `perk <perk\|all> [levels]` | Give perks: `perk tinstar 3`, `perk all 5` |
+| `quickdraw [on\|off]` | Peacemaker draw / aim / fire / fan-the-hammer / holster-spin animation. `off` = gun stays in hand. Watch it with `timescale 0.2` |
 
 ### Zombies
 | Command | What it does |
@@ -78,11 +79,26 @@ command, and it's printed in the console when you click it, so you pick up the c
 | `goto <building>` | Teleport to a building's door: `saloon`, `bank`, `generalstore`, `sheriff`, `undertaker`, `hotel` |
 | `textures <on\|off>` | CC0 textures vs flat colours (restarts the run) |
 | `magnet` | Pull all gold to you |
-| `dmgnumbers [on\|off]` | Floating damage numbers |
+| `dmgnumbers [on\|off]` | Floating damage numbers (saved like Options) |
+| `healthbars [hit\|always\|off\|cycle]` | Zombie health bars. `hit` (default) = show when damaged, fade 5 s after the last hit |
+| `corpses [on\|off\|clear\|life <s>\|max <n>\|info]` | Ragdoll corpses: toggle, sink them all, how long they linger (`life 0` = forever), how many stay |
+| `drop <nugget\|dollar\|whiskey\|horseshoe> [count]` | Drop pickups in a ring around you |
+| `almanac` | Open the Almanac (everything in the game, with Test buttons) |
+| `options [reset]` | Open the Options menu, or reset every option to its default |
 | `start` | Start a run from the title screen |
 | `win` | End the run as a victory |
 | `restart` | Restart the run |
 | `quit` | Quit the game |
+
+## The Almanac (main menu / pause menu)
+
+Lists every weapon (with what each level gives), perk, zombie, trader ware, pickup, event and
+building, with a spinning 3D preview. When the debug console is available, each entry has
+**Test it** buttons. They start a run (or go back to yours) and run the matching commands, e.g. "Spawn 10"
+runs `spawn miner 10` and "Max it out" runs `give dynamite; weaponlevel dynamite 6`. Hover a
+button to see its command. Weapons, perks, zombies and wares come from the same registries as
+the console, so new ones show up automatically. Pickups, events and places are listed in
+`scripts/UI/AlmanacMenu.cs` → `BuildEntries()`.
 
 ## Handy recipes
 
@@ -92,6 +108,9 @@ command, and it's printed in the console when you click it, so you pick up the c
 - **Test the trader:** `money 200; trader here` then walk up and press **E**, or just `money 200; shop`
 - **Watch the pathfinding:** `xray; spawning off; goto saloon` then walk inside and `spawn cowpoke 30`: they come in through the door
 - **Hunt for zombies stuck behind buildings:** `xray labels`
+- **Watch the quick-draw:** `spawning off; give revolver; perk bandolier 2; spawn cowpoke 5; timescale 0.2`
+- **Ragdoll pile-up:** `corpses life 0; corpses max 200; give all; maxweapons; horde`
+- **Health bars:** `healthbars always` to see every bar; `healthbars hit` for the normal fade-after-5-s
 - **Performance test:** `god; maxzombies 600; spawn cowpoke 500` then press **F3**
 
 ## When is it available?

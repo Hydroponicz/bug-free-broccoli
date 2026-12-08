@@ -56,6 +56,16 @@ public abstract partial class Weapon : Node3D
 
     protected virtual void OnLevelUp() { }
 
+    /// <summary>What reaching <paramref name="level"/> gives (Almanac). Doesn't change the weapon.</summary>
+    public string LevelText(int level)
+    {
+        int old = Level;
+        Level = level - 1;
+        string text = NextLevelText();
+        Level = old;
+        return text;
+    }
+
     protected float Dmg(float baseDamage) => baseDamage * Player.Stats.DamageMult;
     protected float Area => Player.Stats.AreaMult;
 

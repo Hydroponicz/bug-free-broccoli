@@ -12,6 +12,11 @@ Godot 4.7.2 (.NET / C#) Western zombie survivors-like, aimed at a Steam release.
 - Weapons (`UpgradeDatabase.WeaponFactories`), perks (`UpgradeDatabase.Passives`), zombies (`EnemyDef.All`)
   `PlayerStats` fields and trader wares (`TraderStock.Catalogue`) are picked up automatically. Give new entries a short lowercase `Key`/`Id`.
 
+## Menus
+- Player options live in `scripts/Core/Settings.cs` (saved to `user://settings.cfg`) with a row in `scripts/UI/OptionsMenu.cs`.
+- The Almanac (`scripts/UI/AlmanacMenu.cs`) reads the same registries as the console. Hand-listed pickups, events and places go in `BuildEntries()`.
+  Give new weapons a `Preview` builder in `UpgradeDatabase.WeaponFactories` and new zombies a `Description`.
+
 ## Code conventions
 - All gameplay is built in code from `scenes/Main.tscn` → `scripts/Core/Main.cs`. Placeholder art comes from `Art.cs`.
 - Keep one Godot class per file, named after the file.

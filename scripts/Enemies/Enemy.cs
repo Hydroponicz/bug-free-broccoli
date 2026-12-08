@@ -30,6 +30,9 @@ public partial class Enemy : Node3D
     private bool _pathDirect = true;
     private float _pathTimer;
     private float _xrayLabelTimer;
+    private HealthBar _bar;
+    private Vector3 _lastHitDir;
+    private float _lastKnock;
     private const float RiseTime = 0.7f;
 
     public void Setup(EnemyDef def, float hpMult, float speedMult)
@@ -46,6 +49,9 @@ public partial class Enemy : Node3D
         AddChild(_model);
         def.BuildModel(_model);
         _model.Position = new Vector3(0, -Def.Height, 0);
+        _bar = HealthBar.Create(def.IsBoss);
+        _bar.Position = new Vector3(0, def.Height + (def.IsBoss ? 0.5f : 0.35f), 0);
+        AddChild(_bar);
         if (XRay.Enabled) SetXray(true, XRay.Labels);
     }
 
@@ -57,7 +63,7 @@ public partial class Enemy : Node3D
         if (wantLabel && _xrayLabel == null)
         {
             _xrayLabel = XRay.MakeLabel(Def.XrayColor);
-            _xrayLabel.Position = new Vector3(0, Def.Height + 0.6f, 0);
+            _xrayLabel.Position = new Vector3(0, Def.Height + 0.9f, 0);
             AddChild(_xrayLabel);
             UpdateXrayLabel();
         }
@@ -78,6 +84,7 @@ public partial class Enemy : Node3D
         if (IsDead) return;
         _phase += dt * (Speed * 2.2f);
         if (_xrayLabel != null && (_xrayLabelTimer -= dt) <= 0f) { _xrayLabelTimer = 0.2f; UpdateXrayLabel(); }
+        _bar.Tick(dt, Hp / MaxHp);
 
         if (_riseTimer > 0f)
         {
@@ -162,6 +169,9 @@ public partial class Enemy : Node3D
         if (IsDead) return false;
         Hp -= damage;
         _hitPunch = 1f;
+        _bar.OnDamaged();
+        _lastHitDir = knockDir;
+        _lastKnock = knockback;
         if (knockback > 0f)
         {
             knockDir.Y = 0;
@@ -179,6 +189,22 @@ public partial class Enemy : Node3D
     private void Die()
     {
         IsDead = true;
+        _bar.Visible = false;
+        if (_xrayLabel != null) { _xrayLabel.QueueFree(); _xrayLabel = null; }
+
+        // Ragdoll: hand the model to a tumbling corpse that lingers (Options → Corpses).
+        var corpses = GetParent<EnemyManager>()?.Corpses;
+        if (Settings.Ragdolls && corpses != null && Settings.MaxCorpses > 0 && _riseTimer <= 0f)
+        {
+            XRay.Apply(_model, Def.XrayColor, false);
+            _model.Scale = Vector3.One;
+            var corpse = Corpse.FromEnemy(corpses, _model, GlobalTransform, Def, _lastHitDir, 4f + _lastKnock * 0.8f);
+            corpses.Add(corpse);
+            _model = null;
+            QueueFree();
+            return;
+        }
+
         // Sink back into the grave, then free
         var tw = CreateTween();
         tw.TweenProperty(_model, "rotation", new Vector3(-1.4f, 0, 0.3f), 0.2f);

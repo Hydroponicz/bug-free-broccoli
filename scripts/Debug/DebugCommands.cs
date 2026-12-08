@@ -38,12 +38,18 @@ public static class DebugCommands
         ("Spawn boss", "spawn undertaker"),
         ("10 Miners", "spawn miner 10"),
         ("Kill all", "killall"),
+        ("Bars always/hit", "healthbars cycle"),
+        ("Clear corpses", "corpses clear"),
+        ("Drop gold x20", "drop nugget 20"),
         ("Spawning on/off", "spawning"),
         ("Go to saloon", "goto saloon"),
         ("Skip +1 min", "skip 60"),
+        ("Slow-mo x0.2", "timescale 0.2"),
         ("Speed x1", "timescale 1"),
         ("Speed x3", "timescale 3"),
         ("Stats overlay", "overlay"),
+        ("Almanac", "almanac"),
+        ("Options", "options"),
         ("Restart run", "restart"),
     };
 
@@ -201,6 +207,13 @@ public static class DebugCommands
                 foreach (var e in entries) UpgradeDatabase.GiveWeapon(m.Player, e, m.Enemies, m.World);
                 return Ok(entries.Length == 0 ? "You already have every weapon." : $"Gave: {string.Join(", ", entries.Select(e => e.Name))}");
             },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "quickdraw", Category = "Weapons & Perks", Usage = "[on|off]",
+            Description = "Peacemaker draw / aim / fire / fan-the-hammer / holster-spin animation. 'off' = gun stays in hand (old style). Tip: 'timescale 0.2' to watch it in slow motion.",
+            Suggest = i => i == 0 ? new[] { "on", "off" } : null,
+            Run = a => { Revolver.Animated = OnOff(Arg(a, 0)) ?? !Revolver.Animated; return Ok($"Peacemaker animation {(Revolver.Animated ? "on" : "OFF")}"); },
         });
         c.Add(new DebugCommand
         {
@@ -424,7 +437,80 @@ public static class DebugCommands
         {
             Name = "dmgnumbers", Category = "Run & World", Usage = "[on|off]", Description = "Show/hide floating damage numbers.",
             Suggest = i => i == 0 ? new[] { "on", "off" } : null,
-            Run = a => { DamageNumber.Enabled = OnOff(Arg(a, 0)) ?? !DamageNumber.Enabled; return Ok($"Damage numbers {(DamageNumber.Enabled ? "on" : "off")}"); },
+            Run = a => { Settings.DamageNumbers = OnOff(Arg(a, 0)) ?? !Settings.DamageNumbers; Settings.ApplyAndSave(); return Ok($"Damage numbers {(DamageNumber.Enabled ? "on" : "off")}"); },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "healthbars", Category = "Run & World", Usage = "[hit|always|off|cycle]",
+            Description = "Zombie health bars: 'hit' = show when damaged, fade after 5 s (default); 'always'; 'off'. Saved like the Options menu.",
+            Suggest = i => i == 0 ? new[] { "hit", "always", "off", "cycle" } : null,
+            Run = a =>
+            {
+                Settings.HealthBars = Arg(a, 0, "cycle").ToLowerInvariant() switch
+                {
+                    "hit" or "ondamage" or "damage" => HealthBarMode.OnDamage,
+                    "always" or "on" => HealthBarMode.Always,
+                    "off" => HealthBarMode.Off,
+                    "cycle" => (HealthBarMode)(((int)Settings.HealthBars + 1) % 3),
+                    _ => throw new ArgumentException("Use hit, always, off or cycle."),
+                };
+                Settings.ApplyAndSave();
+                return Ok($"Health bars: {Settings.HealthBars}");
+            },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "corpses", Category = "Run & World", Usage = "[on|off|clear|life <s>|max <n>|info]",
+            Description = "Ragdoll corpses. on/off toggles ragdolls, 'clear' sinks them all, 'life 0' = never disappear, 'max' caps how many linger. Saved like Options.",
+            Suggest = i => i == 0 ? new[] { "on", "off", "clear", "life", "max", "info" } : null,
+            Run = a =>
+            {
+                var cm = m.Enemies.Corpses;
+                switch (Arg(a, 0, "info").ToLowerInvariant())
+                {
+                    case "clear": return Ok($"Sank {cm.ClearAll()} corpses.");
+                    case "life": Settings.CorpseLifetime = Mathf.Max(0f, F(a[1])); break;
+                    case "max": Settings.MaxCorpses = Mathf.Max(0, I(a[1])); break;
+                    case "info": break;
+                    default:
+                        Settings.Ragdolls = OnOff(a[0]) ?? throw new ArgumentException("Use on, off, clear, life, max or info.");
+                        break;
+                }
+                Settings.ApplyAndSave();
+                return Ok($"Ragdolls {(Settings.Ragdolls ? "on" : "OFF")}, linger {(Settings.CorpseLifetime <= 0 ? "forever" : $"{Settings.CorpseLifetime:0}s")}, " +
+                          $"max {Settings.MaxCorpses}. Lying around now: {cm.Count} (total this run: {cm.Spawned})");
+            },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "drop", Category = "Run & World", Usage = "<nugget|dollar|whiskey|horseshoe> [count]",
+            Description = "Drop pickups in a ring around you.",
+            Suggest = i => i == 0 ? Enum.GetNames<PickupKind>().Select(n => n.ToLowerInvariant()) : null,
+            Run = a =>
+            {
+                if (!Enum.TryParse<PickupKind>(Arg(a, 0, ""), true, out var kind)) return Err("Pickups: " + string.Join(", ", Enum.GetNames<PickupKind>()).ToLowerInvariant());
+                int n = Mathf.Clamp(a.Length > 1 ? I(a[1]) : 1, 1, 200);
+                var p = m.Player.GlobalPosition;
+                for (int i = 0; i < n; i++)
+                {
+                    float ang = i * Mathf.Tau / n, r = 2.5f + (i % 3) * 0.8f;
+                    float value = kind switch { PickupKind.Nugget => 1, PickupKind.Dollar => 1, PickupKind.Whiskey => 25, _ => 0 };
+                    m.Pickups.DebugDrop(kind, p + new Vector3(Mathf.Cos(ang) * r, 0, Mathf.Sin(ang) * r), value);
+                }
+                return Ok($"Dropped {n} x {kind}");
+            },
+        });
+        c.Add(new DebugCommand { Name = "almanac", Category = "Run & World", Description = "Open the Almanac (everything in the game, with Test buttons).", Run = _ => { m.DebugOpenMenu(true); return Ok("Almanac open (close the console to use it)."); } });
+        c.Add(new DebugCommand
+        {
+            Name = "options", Category = "Run & World", Usage = "[reset]", Description = "Open the Options menu, or 'reset' every option to its default.",
+            Suggest = i => i == 0 ? new[] { "reset" } : null,
+            Run = a =>
+            {
+                if (Arg(a, 0) == "reset") { Settings.ResetToDefaults(); return Ok("Options reset to defaults."); }
+                m.DebugOpenMenu(false);
+                return Ok("Options open (close the console to use it).");
+            },
         });
         c.Add(new DebugCommand { Name = "start", Category = "Run & World", Description = "Start a run from the title screen.", Run = _ => { m.DebugStartRun(); return Ok("Run started (close the console to play)."); } });
         c.Add(new DebugCommand { Name = "win", Category = "Run & World", Description = "End the run as a victory (tests the dawn screen).", Run = _ => { m.DebugEndRun(true); return Ok("Dawn breaks."); } });

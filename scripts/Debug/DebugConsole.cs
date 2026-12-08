@@ -305,7 +305,8 @@ public partial class DebugConsole : CanvasLayer
             $"nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount):0}   " +
             $"mem {Performance.GetMonitor(Performance.Monitor.MemoryStatic) / (1024 * 1024):0} MB\n" +
             $"state {Main.StateName}   time {t / 60:00}:{t % 60:00}   timescale x{Engine.TimeScale:0.##}\n" +
-            $"zombies {Main.Enemies.Count}   pickups {Main.Pickups.Count}   kills {Main.Kills}   spawning {(Main.Spawner.Enabled ? "on" : "OFF")}\n" +
+            $"zombies {Main.Enemies.Count}   pickups {Main.Pickups.Count}   kills {Main.Kills}   spawning {(Main.Spawner.Enabled ? "on" : "OFF")}   " +
+            $"corpses {Main.Enemies.Corpses?.Count ?? 0}{(Settings.Ragdolls ? "" : " (ragdolls off)")}   bars {Settings.HealthBars}\n" +
             $"player ({pos.X:0.0}, {pos.Y:0.0}, {pos.Z:0.0})   hp {p.Health:0}/{p.Stats.MaxHealth:0}   lvl {p.Level}" +
             $"   xp {p.Xp:0}/{p.XpToNext:0}   ${p.Money}{(p.GodMode ? "   GOD MODE" : "")}{(XRay.Enabled ? "   X-RAY" : "")}\n" +
             TraderLine();

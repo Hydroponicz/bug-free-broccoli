@@ -39,7 +39,11 @@ All art is placeholder geometry built in code, so you don't need to import any a
 - **Doc Pettigrew's Miracle Tonics**: a snake-oil salesman rolls in with his barred stagecoach at 3:00, 6:00 and 9:00.
   Walk up and press **E** to buy tonics with silver dollars (the game pauses while you shop). He leaves after 60 seconds.
 - **Night to dawn**: the sky and sun shift from midnight to sunrise over the run.
-- Title, HUD, level-up, pause and game-over screens. The game auto-pauses when the window loses focus.
+- **Town**: six enterable buildings with furnished interiors. Zombies path around them and come in through the doors.
+- **Zombie health bars** (shown when hurt), **ragdoll corpses** that linger, and the Peacemaker **quick-draw** animation.
+- **Main menu** with the **Almanac** (browse everything in the game, with 3D previews and test buttons) and **Options** (saved).
+- HUD, level-up, pause and game-over screens. The game auto-pauses when the window loses focus.
+- Textures are CC0 (Poly Haven), free for commercial use: see `assets/LICENSES.md`.
 
 ## Project layout
 
@@ -48,12 +52,13 @@ scenes/Main.tscn          Entry scene (one node; everything else is built in cod
 scripts/Core/             Main game loop + state machine, input, art helpers, effects
 scripts/World/            Arena: town, graveyards, props, lighting, day/night
 scripts/Player/           Player controller, camera, stats
-scripts/Enemies/          Zombie types, zombie logic, manager (spatial grid), spawner
+scripts/Enemies/          Zombie types, zombie logic, manager (spatial grid), spawner, flow-field pathfinding, health bars, ragdoll corpses
 scripts/Weapons/          Weapon base class + each weapon and projectile
 scripts/Pickups/          XP nuggets and other drops
 scripts/Upgrades/         Level-up choices (weapons + perks)
 scripts/Trader/           Doc Pettigrew's stagecoach, visit schedule and wares
-scripts/UI/               HUD and menus
+scripts/UI/               HUD, main menu, Options, Almanac (3D previews), shop
+shaders/                  Health bar shader
 scripts/Debug/            Debug console + all debug commands (update with every feature!)
 docs/                     Branch workflow, Steam release checklist, roadmap
 ```

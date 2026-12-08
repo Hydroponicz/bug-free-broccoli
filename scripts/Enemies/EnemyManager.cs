@@ -17,6 +17,8 @@ public partial class EnemyManager : Node3D
     public Arena Arena;
     /// <summary>Shared pathfinding toward the player (see FlowField).</summary>
     public FlowField Flow { get; private set; }
+    /// <summary>Lingering ragdoll corpses (see Corpse / Settings).</summary>
+    public CorpseManager Corpses { get; private set; }
     private float _flowTimer;
     public event Action<Enemy> EnemyKilled;
 
@@ -65,6 +67,8 @@ public partial class EnemyManager : Node3D
     public override void _Ready()
     {
         if (Arena != null) Flow = new FlowField(Arena.Map, Arena.HalfSize);
+        Corpses = new CorpseManager { Name = "Corpses" };
+        AddChild(Corpses);
     }
 
     public override void _PhysicsProcess(double delta)

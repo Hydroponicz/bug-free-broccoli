@@ -14,16 +14,22 @@ public partial class Scattergun : Weapon
 
     public override string NextLevelText() => "+1 pellet, +2.5 damage, faster reload";
 
-    protected override void BuildModel()
+    /// <summary>The scattergun's geometry (also used by the Almanac preview).</summary>
+    public static void BuildGun(Node3D gun)
     {
-        var hand = Player.LeftArm.Hand;
-        var gun = new Node3D { Name = "ScattergunModel" };
-        hand.AddChild(gun);
         var steel = new Color(0.2f, 0.2f, 0.22f);
         Art.Box(gun, new Vector3(0.08f, 0.1f, 0.22f), Art.Wood, new Vector3(0, -0.03f, 0.06f), new Vector3(-12, 0, 0)); // stock
         Art.Box(gun, new Vector3(0.05f, 0.05f, 0.45f), steel, new Vector3(-0.028f, 0.03f, -0.22f));                     // barrels
         Art.Box(gun, new Vector3(0.05f, 0.05f, 0.45f), steel, new Vector3(0.028f, 0.03f, -0.22f));
         Art.Box(gun, new Vector3(0.07f, 0.04f, 0.2f), Art.Wood, new Vector3(0, -0.01f, -0.18f));                         // fore-end
+    }
+
+    protected override void BuildModel()
+    {
+        var hand = Player.LeftArm.Hand;
+        var gun = new Node3D { Name = "ScattergunModel" };
+        hand.AddChild(gun);
+        BuildGun(gun);
         Muzzle = new Marker3D { Name = "Muzzle", Position = new Vector3(0, 0.03f, -0.46f) };
         gun.AddChild(Muzzle);
     }

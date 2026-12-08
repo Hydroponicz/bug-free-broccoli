@@ -19,6 +19,15 @@ public partial class HolyLantern : Weapon
     private float _bob;
     private readonly List<Enemy> _scratch = new();
 
+    /// <summary>The lantern on its own (Almanac preview).</summary>
+    public static void BuildPreview(Node3D p)
+    {
+        Art.Box(p, new Vector3(0.22f, 0.3f, 0.22f), Art.WoodDark, Vector3.Zero);
+        Art.Glow(p, 0.12f, Art.HolyGlow, Vector3.Zero, 6f);
+        Art.Box(p, new Vector3(0.26f, 0.04f, 0.26f), Art.WoodDark, new Vector3(0, 0.17f, 0));
+        Art.Box(p, new Vector3(0.03f, 0.14f, 0.03f), new Color(0.3f, 0.3f, 0.3f), new Vector3(0, 0.26f, 0));
+    }
+
     public override string NextLevelText() => "+2.5 damage, larger radius";
 
     public override void _Ready()

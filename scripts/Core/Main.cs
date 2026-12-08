@@ -28,6 +28,8 @@ public partial class Main : Node3D
     private Spawner _spawner;
     private TraderManager _traders;
     private GameUI _ui;
+    private DebugConsole _console;
+    private static string _pendingTest; // Almanac "Test it" commands to run once the next run starts
     private readonly RandomNumberGenerator _rng = new();
 
     private float _runTime;
@@ -77,6 +79,7 @@ public partial class Main : Node3D
         ProcessMode = ProcessModeEnum.Always;
         _rng.Randomize();
         GameInput.Register();
+        Settings.LoadOnce();
         DamageNumber.Reset();
 
         _world = new Node3D { Name = "World", ProcessMode = ProcessModeEnum.Pausable };
@@ -123,11 +126,12 @@ public partial class Main : Node3D
         _ui.TitlePressed += () => Reload(skipTitle: false);
         _ui.QuitPressed += () => GetTree().Quit();
         _ui.UpgradeChosen += OnUpgradeChosen;
+        _ui.TestRequested += OnTestRequested;
 
         // Debug console (F1 or `): always in the editor / debug builds; in release builds only
         // when launched with `-- --debug-console`. See docs/DEBUG.md.
         if (DebugConsole.IsAllowed)
-            AddChild(new DebugConsole { Name = "DebugConsole", Main = this });
+            AddChild(_console = new DebugConsole { Name = "DebugConsole", Main = this });
 
         _smokeTest = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--smoke-test") >= 0;
         if (_smokeTest)
@@ -164,6 +168,43 @@ public partial class Main : Node3D
         Input.MouseMode = Input.MouseModeEnum.Captured;
         _ui.ShowHud();
         _ui.Announce("SURVIVE TILL DAWN");
+        if (_pendingTest != null)
+        {
+            var cmd = _pendingTest;
+            _pendingTest = null;
+            CallDeferred(MethodName.RunTest, cmd);
+        }
+    }
+
+    /// <summary>Almanac "Test it": start a run if needed (or resume this one) and run the commands.</summary>
+    private void OnTestRequested(string commands)
+    {
+        if (_console == null) return;
+        switch (_state)
+        {
+            case State.Title:
+                _pendingTest = commands;
+                StartRun();
+                break;
+            case State.Paused:
+                Resume();
+                RunTest(commands);
+                break;
+            case State.GameOver:
+                _pendingTest = commands;
+                Reload(skipTitle: true);
+                break;
+            default:
+                RunTest(commands);
+                break;
+        }
+    }
+
+    private void RunTest(string commands)
+    {
+        if (_console == null) return;
+        _console.Print($"[color={DebugConsole.CDim}]Almanac test:[/color] {DebugConsole.Escape(commands)}");
+        _console.Execute(commands);
     }
 
     public override void _Process(double delta)
@@ -217,6 +258,14 @@ public partial class Main : Node3D
         // Auto-pause when the window loses focus (Steam overlay, alt-tab)
         if (what == NotificationApplicationFocusOut && _state == State.Playing && !DebugConsole.IsOpen)
             Pause();
+    }
+
+    /// <summary>Open the Options or Almanac screen from the debug console.</summary>
+    public void DebugOpenMenu(bool almanac)
+    {
+        if (_state == State.Playing) Pause();
+        if (_state is not (State.Title or State.Paused)) return;
+        if (almanac) _ui.OpenAlmanac(); else _ui.OpenOptions();
     }
 
     private void Pause()

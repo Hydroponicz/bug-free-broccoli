@@ -22,14 +22,15 @@ public static class UpgradeDatabase
     public const int MaxPassives = 5;
 
     /// <param name="Key">Short lowercase id used by the debug console (e.g. "give revolver").</param>
-    public record WeaponEntry(string Key, Type Type, string Name, string Description, Func<Weapon> Create);
+    /// <summary>Preview builds the weapon's look under a node for the Almanac (null = a plain crate).</summary>
+    public record WeaponEntry(string Key, Type Type, string Name, string Description, Func<Weapon> Create, Action<Node3D> Preview = null);
 
     public static readonly WeaponEntry[] WeaponFactories =
     {
-        new("revolver", typeof(Revolver), "Peacemaker", "Fires at the nearest zombie.", () => new Revolver()),
-        new("scattergun", typeof(Scattergun), "Scattergun", "Blasts a cone of buckshot. Big knockback.", () => new Scattergun()),
-        new("dynamite", typeof(Dynamite), "Dynamite", "Lobs explosive sticks into the horde.", () => new Dynamite()),
-        new("lantern", typeof(HolyLantern), "Preacher's Lantern", "Holy light burns zombies around you.", () => new HolyLantern()),
+        new("revolver", typeof(Revolver), "Peacemaker", "Fires at the nearest zombie.", () => new Revolver(), Revolver.BuildGun),
+        new("scattergun", typeof(Scattergun), "Scattergun", "Blasts a cone of buckshot. Big knockback.", () => new Scattergun(), Scattergun.BuildGun),
+        new("dynamite", typeof(Dynamite), "Dynamite", "Lobs explosive sticks into the horde.", () => new Dynamite(), Dynamite.BuildPreview),
+        new("lantern", typeof(HolyLantern), "Preacher's Lantern", "Holy light burns zombies around you.", () => new HolyLantern(), HolyLantern.BuildPreview),
     };
 
     public record Passive(string Id, string Title, string Text, int MaxLevel, Action<Player> Apply);

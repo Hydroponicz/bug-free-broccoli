@@ -8,6 +8,8 @@ public class EnemyDef
 {
     public string Key;   // short id for the debug console, e.g. "spawn miner 5"
     public string Name;
+    /// <summary>Flavour text shown in the Almanac.</summary>
+    public string Description = "";
     public float MaxHp;
     public float Speed;
     public float Damage;
@@ -33,7 +35,7 @@ public class EnemyDef
 
     public static readonly EnemyDef Cowpoke = new()
     {
-        Key = "cowpoke", Name = "Zombie Cowpoke", MaxHp = 14, Speed = 2.6f, Damage = 8, Radius = 0.45f, Xp = 1,
+        Key = "cowpoke", Name = "Zombie Cowpoke", Description = "Used to herd cattle. Now herds itself toward you. Slow, dumb, and there are a lot of them.", MaxHp = 14, Speed = 2.6f, Damage = 8, Radius = 0.45f, Xp = 1,
         BuildModel = m =>
         {
             // Legs
@@ -54,7 +56,7 @@ public class EnemyDef
 
     public static readonly EnemyDef Coyote = new()
     {
-        Key = "coyote", Name = "Rotting Coyote", MaxHp = 8, Speed = 5.2f, Damage = 6, Radius = 0.4f, Height = 1.0f, Xp = 1, PushStrength = 0.2f, DollarChance = 0.08f, XrayColor = new Color(1f, 0.6f, 0.1f),
+        Key = "coyote", Name = "Rotting Coyote", Description = "Fast and fragile. Comes in packs and nips at your heels.", MaxHp = 8, Speed = 5.2f, Damage = 6, Radius = 0.4f, Height = 1.0f, Xp = 1, PushStrength = 0.2f, DollarChance = 0.08f, XrayColor = new Color(1f, 0.6f, 0.1f),
         BuildModel = m =>
         {
             var fur = new Color(0.45f, 0.38f, 0.30f);
@@ -74,7 +76,7 @@ public class EnemyDef
 
     public static readonly EnemyDef Miner = new()
     {
-        Key = "miner", Name = "Zombie Miner", MaxHp = 70, Speed = 1.9f, Damage = 16, Radius = 0.7f, Height = 2.4f, Xp = 5, KnockbackResist = 0.7f, PushStrength = 0.6f, DollarChance = 0.45f, Dollars = 3, XrayColor = new Color(0.75f, 0.3f, 1f),
+        Key = "miner", Name = "Zombie Miner", Description = "Big, tough and hard to knock back. Shoves you around. Often carries silver.", MaxHp = 70, Speed = 1.9f, Damage = 16, Radius = 0.7f, Height = 2.4f, Xp = 5, KnockbackResist = 0.7f, PushStrength = 0.6f, DollarChance = 0.45f, Dollars = 3, XrayColor = new Color(0.75f, 0.3f, 1f),
         BuildModel = m =>
         {
             m.Scale = Vector3.One * 1.35f;
@@ -97,7 +99,7 @@ public class EnemyDef
 
     public static readonly EnemyDef Undertaker = new()
     {
-        Key = "undertaker", Name = "The Undertaker", MaxHp = 900, Speed = 2.4f, Damage = 30, Radius = 1.2f, Height = 4.5f, Xp = 60, KnockbackResist = 0.95f, IsBoss = true, PushStrength = 0.85f, DollarChance = 1f, Dollars = 25, XrayColor = new Color(0.3f, 1f, 0.4f),
+        Key = "undertaker", Name = "The Undertaker", Description = "Boss. Rises every few minutes to measure you for a coffin. Pays out a fortune in silver.", MaxHp = 900, Speed = 2.4f, Damage = 30, Radius = 1.2f, Height = 4.5f, Xp = 60, KnockbackResist = 0.95f, IsBoss = true, PushStrength = 0.85f, DollarChance = 1f, Dollars = 25, XrayColor = new Color(0.3f, 1f, 0.4f),
         BuildModel = m =>
         {
             m.Scale = Vector3.One * 2.2f;

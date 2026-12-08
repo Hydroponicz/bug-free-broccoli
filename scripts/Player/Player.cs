@@ -32,6 +32,10 @@ public partial class Player : CharacterBody3D
     /// <summary>Right arm holds the starting revolver; left arm holds secondary weapons / throws.</summary>
     public ArmMount RightArm { get; private set; }
     public ArmMount LeftArm { get; private set; }
+    /// <summary>Hip holster on the right side. A gun parented here hangs barrel-down (its -Z points down).</summary>
+    public Node3D RightHolster { get; private set; }
+    /// <summary>The way the character model is facing (world space, flat).</summary>
+    public Vector3 ModelForward => _model.GlobalBasis.Z;
     /// <summary>Roughly chest height: used as a safe ray origin so shots can't start inside walls.</summary>
     public Vector3 ChestPosition => GlobalPosition + new Vector3(0, 1.2f, 0);
     public Vector3 Facing { get; private set; } = Vector3.Forward;
@@ -90,6 +94,11 @@ public partial class Player : CharacterBody3D
         _model.AddChild(LeftArm);
         RightArm.Build(Art.Leather, Art.Skin);
         LeftArm.Build(Art.Leather, Art.Skin);
+        // Gun belt holster on the right hip (the Peacemaker lives here between draws).
+        RightHolster = new Node3D { Name = "RightHolster", Position = new Vector3(-0.37f, 0.95f, 0.03f), RotationDegrees = new Vector3(-90, 0, 0) };
+        _model.AddChild(RightHolster);
+        Art.Box(RightHolster, new Vector3(0.11f, 0.13f, 0.3f), Art.Leather.Darkened(0.35f), new Vector3(0, 0.03f, -0.2f));
+        Art.Box(_model, new Vector3(0.06f, 0.14f, 0.12f), Art.Black, new Vector3(-0.34f, 0.87f, 0.03f)); // belt loop
         // Head, bandana, hat
         Art.Sphere(_model, 0.2f, Art.Skin, new Vector3(0, 1.74f, 0));
         Art.Box(_model, new Vector3(0.36f, 0.14f, 0.1f), Art.ShirtRed, new Vector3(0, 1.6f, 0.14f));

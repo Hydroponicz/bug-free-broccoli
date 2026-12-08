@@ -8,6 +8,22 @@
   Lucky Rabbit's Foot (free level-up, from the 2nd visit). Stock can be rerolled. The game pauses while you shop,
   and you get 1.5 s of invulnerability when you step out. An arrow shows where he is when he's off-screen.
 - **Silver dollars:** new currency dropped by zombies (miners more often, the Undertaker drops a pile), shown on the HUD.
+- **Enterable town:** every building (Saloon with batwing doors, Bank, General Store, Sheriff's Office with cells,
+  Undertaker's, Hotel) has a doorway and a furnished interior. Walls and roofs fade when they'd block your view.
+- **Smarter zombies:** flow-field pathfinding. Zombies walk around buildings and through doors instead of getting stuck.
+- **Textures:** CC0 textures from Poly Haven (ground, street, wood siding, planks, tin roofs, rock, stone, metal).
+  Free for commercial use, see `assets/LICENSES.md`.
+- **Zombie health bars:** appear when a zombie is hurt and fade out 5 s after the last hit (Options: when damaged / always / off).
+- **Ragdoll corpses:** zombies tumble away from the killing blow, hats fly off, and the bodies linger, then sink into
+  the dirt. In Options: on/off, how long they stay (or forever), and the max number.
+- **Main menu** with **Almanac** (every weapon with its level-ups, perk, zombie, trader ware, pickup, event and building,
+  with a spinning 3D preview and "Test it" buttons) and **Options** (mouse sensitivity, invert Y, fullscreen, v-sync,
+  volume, damage numbers, health bars, corpses), saved to `user://settings.cfg`. Both are also in the pause menu.
+- **Peacemaker quick-draw:** the revolver sits in a hip holster. Each volley he draws, aims and fires every shot with recoil,
+  fans the hammer with his free left hand when firing 2+ bullets, then spins it back into the holster. All of it speeds up
+  with fire-rate upgrades.
+- **Debug:** `healthbars`, `corpses`, `drop`, `quickdraw`, `almanac`, `options`, `paths`, `goto`, `textures`; corpse/health-bar
+  info in F3; new quick actions.
 - **Debug:** `xray` (see zombies through walls, colour-coded, optional HP labels), `money`, `trader`, `shop`,
   `restock`, `list wares`, new quick actions, trader and money info in the F3 overlay.
 
