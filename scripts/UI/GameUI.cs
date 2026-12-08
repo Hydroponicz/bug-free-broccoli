@@ -4,7 +4,7 @@ using Godot;
 
 namespace GravedustGulch;
 
-/// <summary>All 2D UI: HUD, main menu, Options, Almanac, level-up picker, pause and game-over screens.</summary>
+/// <summary>All 2D UI: HUD, main menu, the train's HUD / dialogue / panels, Options, Almanac, level-up picker, pause and game-over screens.</summary>
 public partial class GameUI : CanvasLayer
 {
     public event Action StartPressed;      // quick run (no train)
@@ -19,9 +19,20 @@ public partial class GameUI : CanvasLayer
     public event Action ShopCloseRequested;
     /// <summary>An Almanac "Test it" button: debug commands to run in a run.</summary>
     public event Action<string> TestRequested;
+    /// <summary>A train panel (map, workbench, Help Wanted, ledger) was closed.</summary>
+    public event Action HubPanelClosed;
+    /// <summary>Something about the train changed in a panel (rebuild the 3D train).</summary>
+    public event Action HubChanged;
+    /// <summary>The train travelled to another town.</summary>
+    public event Action HubTraveled;
+    public event Action DialogueClosed;
 
     private Control _root;
-    private Control _hud, _title, _levelUp, _pause, _gameOver;
+    private Control _hud, _title, _levelUp, _pause, _gameOver, _hubHud;
+    private Label _hubInfo, _hubPrompt;
+    private DialogueBox _dialogue;
+    private Button _resumeButton, _restartButton, _ledgerButton;
+    private bool _hubMenu;
     private ShopMenu _shop;
     private OptionsMenu _options;
     private AlmanacMenu _almanac;
@@ -51,6 +62,7 @@ public partial class GameUI : CanvasLayer
 
         BuildHud();
         BuildTitle();
+        BuildHubHud();
         BuildLevelUp();
         BuildPause();
         BuildGameOver();
@@ -66,8 +78,14 @@ public partial class GameUI : CanvasLayer
         _root.AddChild(_almanac);
         _hub = new TrainHub();
         _hub.StopRequested += () => StopPressed?.Invoke();
-        _hub.MenuRequested += () => TitlePressed?.Invoke();
+        _hub.Closed += CloseHubPanel;
+        _hub.Changed += () => HubChanged?.Invoke();
+        _hub.Traveled += () => HubTraveled?.Invoke();
         _root.AddChild(_hub);
+        _dialogue = new DialogueBox();
+        _dialogue.Closed += () => DialogueClosed?.Invoke();
+        _root.AddChild(_dialogue);
+        _root.MoveChild(_announce, -1); // train messages show above the train's HUD and panels
         HideAll();
     }
 
@@ -145,7 +163,7 @@ public partial class GameUI : CanvasLayer
         _announce.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
         _announce.OffsetTop = 130; _announce.OffsetLeft = -500; _announce.OffsetRight = 500;
         _announce.AddThemeConstantOverride("outline_size", 10);
-        _hud.AddChild(_announce);
+        _root.AddChild(_announce); // shown on the train too
 
         // Health bottom-left
         var hpBox = new VBoxContainer();
@@ -267,23 +285,33 @@ public partial class GameUI : CanvasLayer
         return false;
     }
 
-    // ---------- Main menu ----------
+    // ---------- Main menu (over the train rolling through the desert) ----------
     private void BuildTitle()
     {
         _title = FullRect(_root);
-        _title.AddChild(Dim(0.55f));
-        var center = new CenterContainer();
-        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        _title.AddChild(center);
-        var v = new VBoxContainer();
-        v.AddThemeConstantOverride("separation", 14);
-        center.AddChild(v);
+        // Darken the left side for the menu; the train stays in view on the right.
+        var shade = new ColorRect { Color = new Color(0.05f, 0.02f, 0.02f, 0.62f), MouseFilter = Control.MouseFilterEnum.Ignore };
+        shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.LeftWide);
+        shade.OffsetRight = 560;
+        _title.AddChild(shade);
+        var margin = new MarginContainer();
+        margin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.LeftWide);
+        margin.OffsetRight = 560;
+        margin.AddThemeConstantOverride("margin_left", 48);
+        margin.AddThemeConstantOverride("margin_right", 24);
+        _title.AddChild(margin);
+        var v = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        v.AddThemeConstantOverride("separation", 12);
+        margin.AddChild(v);
 
-        var title = UiTheme.Label("GRAVEDUST GULCH", 72, UiTheme.GoldText);
+        var title = UiTheme.Label("GRAVEDUST\nGULCH", 64, UiTheme.GoldText, HorizontalAlignment.Left);
         title.AddThemeConstantOverride("outline_size", 14);
         v.AddChild(title);
-        v.AddChild(UiTheme.Label("The dead won't stay buried. Ride the rails, clear the towns.", 22));
-        v.AddChild(new Control { CustomMinimumSize = new Vector2(0, 20) });
+        var tag = UiTheme.Label("The dead won't stay buried. Ride the rails, clear the towns.", 20, null, HorizontalAlignment.Left);
+        tag.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        tag.CustomMinimumSize = new Vector2(440, 0);
+        v.AddChild(tag);
+        v.AddChild(new Control { CustomMinimumSize = new Vector2(0, 16) });
         _boardButton = MakeButton("Board the Train", () => HubPressed?.Invoke());
         v.AddChild(_boardButton);
         _newJourneyButton = MakeButton("New Journey", () =>
@@ -297,10 +325,74 @@ public partial class GameUI : CanvasLayer
         v.AddChild(MakeButton("Almanac", OpenAlmanac));
         v.AddChild(MakeButton("Options", OpenOptions));
         v.AddChild(MakeButton("Quit", () => QuitPressed?.Invoke()));
-        v.AddChild(new Control { CustomMinimumSize = new Vector2(0, 20) });
-        v.AddChild(UiTheme.Label($"v{GameVersion.Current}", 14, new Color(0.7f, 0.62f, 0.5f)));
-        v.AddChild(UiTheme.Label("WASD / Left Stick: move    Mouse / Right Stick: look\nSpace / A: jump    Esc / Start: pause\nYour weapons fire automatically.", 16, new Color(0.85f, 0.78f, 0.65f)));
+        v.AddChild(new Control { CustomMinimumSize = new Vector2(0, 16) });
+        v.AddChild(UiTheme.Label($"v{GameVersion.Current}", 14, new Color(0.7f, 0.62f, 0.5f), HorizontalAlignment.Left));
+        v.AddChild(UiTheme.Label("On the train: WASD / Left Stick walk, E / X use, Esc menu.\nOn a stop: Mouse / Right Stick look, Space / A jump.\nYour weapons fire automatically.", 15, new Color(0.85f, 0.78f, 0.65f), HorizontalAlignment.Left));
     }
+
+    // ---------- The train (walking around between stops) ----------
+    private void BuildHubHud()
+    {
+        _hubHud = FullRect(_root);
+        _hubHud.MouseFilter = Control.MouseFilterEnum.Ignore;
+        _hubInfo = UiTheme.Label("", 20, UiTheme.Parchment, HorizontalAlignment.Left);
+        _hubInfo.Position = new Vector2(22, 16);
+        _hubInfo.AddThemeConstantOverride("outline_size", 6);
+        _hubHud.AddChild(_hubInfo);
+        _hubPrompt = UiTheme.Label("", 26, UiTheme.GoldText);
+        _hubPrompt.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom);
+        _hubPrompt.OffsetTop = -120; _hubPrompt.OffsetBottom = -80; _hubPrompt.OffsetLeft = -600; _hubPrompt.OffsetRight = 600;
+        _hubPrompt.AddThemeConstantOverride("outline_size", 8);
+        _hubHud.AddChild(_hubPrompt);
+        var help = UiTheme.Label("WASD walk    E use / talk    Esc menu", 15, new Color(0.85f, 0.78f, 0.65f));
+        help.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom);
+        help.OffsetTop = -40; help.OffsetBottom = -14; help.OffsetLeft = -400; help.OffsetRight = 400;
+        help.AddThemeConstantOverride("outline_size", 6);
+        _hubHud.AddChild(help);
+    }
+
+    /// <summary>Walking around the train.</summary>
+    public void ShowHubHud()
+    {
+        HideAll();
+        _hubHud.Visible = true;
+    }
+
+    public void UpdateHubHud(string prompt)
+    {
+        var town = Campaign.Town;
+        _hubInfo.Text = $"THE IRON HEARSE  -  Day {Campaign.Day}, outside {town.Name} (danger {town.Danger})\n" +
+                        $"Coal {Campaign.Coal}/{Campaign.CoalCap}    Silver ${Campaign.Silver}    Salvage {Campaign.Salvage}    " +
+                        $"Riding out: {Campaign.Rider.Name} ({Campaign.StartWeapon.Name})";
+        _hubPrompt.Text = _dialogue.Visible ? "" : prompt;
+    }
+
+    public void ShowDialogue(Dialogue d)
+    {
+        _hubHud.Visible = true;
+        _dialogue.Show(d);
+    }
+
+    /// <summary>A train panel opened from the walkable train: "map", "train", "crew"; full = the ledger with all tabs.</summary>
+    public void ShowStation(string tab, bool full = false)
+    {
+        HideAll();
+        _hub.Open(tab, full);
+    }
+
+    private void CloseHubPanel()
+    {
+        if (!_hub.Visible) return;
+        _hub.Visible = false;
+        if (_hubMenu) { ShowHubMenu(); return; }
+        _hubHud.Visible = true;
+        HubPanelClosed?.Invoke();
+    }
+
+    /// <summary>Anything open on top of the train that should stop you walking.</summary>
+    public bool HubOverlayOpen => _dialogue.Visible || _hub.Visible || _pause.Visible || SubmenuOpen;
+
+    public void CloseDialogue() => _dialogue.Close();
 
     // ---------- Level up ----------
     private void BuildLevelUp()
@@ -366,6 +458,12 @@ public partial class GameUI : CanvasLayer
             CloseSubmenu();
             return;
         }
+        if (_hub.Visible && (e.IsActionPressed(GameInput.Pause) || e.IsActionPressed("ui_cancel")))
+        {
+            GetViewport().SetInputAsHandled();
+            CloseHubPanel();
+            return;
+        }
         if (_levelUp.Visible && e is InputEventKey { Pressed: true, Echo: false } key)
         {
             int idx = key.PhysicalKeycode switch { Key.Key1 => 0, Key.Key2 => 1, Key.Key3 => 2, _ => -1 };
@@ -391,10 +489,14 @@ public partial class GameUI : CanvasLayer
         v.AddThemeConstantOverride("separation", 12);
         panel.AddChild(v);
         v.AddChild(UiTheme.Label("PAUSED", 44, UiTheme.GoldText));
-        v.AddChild(MakeButton("Resume", () => ResumePressed?.Invoke()));
+        _resumeButton = MakeButton("Resume", () => ResumePressed?.Invoke());
+        v.AddChild(_resumeButton);
+        _ledgerButton = MakeButton("Train Ledger (map, cars, crew)", () => { _pause.Visible = false; _hub.Open("map", true); });
+        v.AddChild(_ledgerButton);
         v.AddChild(MakeButton("Almanac", OpenAlmanac));
         v.AddChild(MakeButton("Options", OpenOptions));
-        v.AddChild(MakeButton("Restart Run", () => RestartPressed?.Invoke()));
+        _restartButton = MakeButton("Restart Run", () => RestartPressed?.Invoke());
+        v.AddChild(_restartButton);
         _pauseQuitButton = MakeButton("Quit to Title", () => TitlePressed?.Invoke());
         v.AddChild(_pauseQuitButton);
         v.AddChild(MakeButton("Quit Game", () => QuitPressed?.Invoke()));
@@ -429,6 +531,7 @@ public partial class GameUI : CanvasLayer
     public void ShowTitle()
     {
         HideAll();
+        _hubMenu = false;
         _title.Visible = true;
         _boardButton.Text = Campaign.HasSave ? "Continue Journey" : "Board the Train";
         _newJourneyButton.Visible = Campaign.HasSave;
@@ -437,14 +540,37 @@ public partial class GameUI : CanvasLayer
         FocusFirstButton(_title);
     }
 
-    public void ShowHub() { HideAll(); _hub.Open(); }
+    /// <summary>Refresh an open train panel (debug commands change the save under it).</summary>
+    public void RefreshHubPanel()
+    {
+        if (_hub.Visible) _hub.Open(_hub.CurrentTab, _hub.Full);
+    }
+
     public void ShowHud() { HideAll(); _hud.Visible = true; }
     public void ShowPause()
     {
         HideAll();
+        _hubMenu = false;
         _hud.Visible = true;
         _pause.Visible = true;
+        _resumeButton.Text = "Resume";
+        _restartButton.Visible = true;
+        _ledgerButton.Visible = false;
         _pauseQuitButton.Text = Campaign.InRun ? "Abandon Stop (lose the haul)" : "Quit to Title";
+        FocusFirstButton(_pause);
+    }
+
+    /// <summary>Esc on the train.</summary>
+    public void ShowHubMenu()
+    {
+        HideAll();
+        _hubMenu = true;
+        _hubHud.Visible = true;
+        _pause.Visible = true;
+        _resumeButton.Text = "Back to the Train";
+        _restartButton.Visible = false;
+        _ledgerButton.Visible = true;
+        _pauseQuitButton.Text = "Main Menu";
         FocusFirstButton(_pause);
     }
 
@@ -472,6 +598,8 @@ public partial class GameUI : CanvasLayer
     private void HideAll()
     {
         _hud.Visible = _title.Visible = _levelUp.Visible = _pause.Visible = _gameOver.Visible = false;
+        if (_hubHud != null) _hubHud.Visible = false;
+        if (_dialogue != null) _dialogue.Visible = false;
         if (_shop != null) _shop.Visible = false;
         if (_options != null) _options.Visible = false;
         if (_almanac != null) _almanac.Visible = false;

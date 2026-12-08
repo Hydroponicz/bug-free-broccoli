@@ -27,6 +27,8 @@ public static class Campaign
     public static readonly Dictionary<string, int> Cleared = new();   // town id -> times survived
     public static readonly Dictionary<string, int> CarLevels = new();
     public static int Stops, Wins, Losses, Day = 1;
+    /// <summary>Starting gun picked at the train's gun rack (a WeaponFactories key); "" = the rider's own.</summary>
+    public static string Loadout = "";
 
     // ---- The run in progress (not saved: a run is all or nothing) ----
     /// <summary>The town being fought in, or null for a quick run / no run.</summary>
@@ -38,6 +40,16 @@ public static class Campaign
 
     public static TownDef Town => TownDef.Find(TownId) ?? TownDef.All[0];
     public static CharacterDef Rider => CharacterDef.Find(RiderId) ?? CharacterDef.Drifter;
+
+    /// <summary>Guns the rider may start a stop with: every ordinary gun plus their own signature gun.</summary>
+    public static IEnumerable<UpgradeDatabase.WeaponEntry> LoadoutChoices =>
+        UpgradeDatabase.WeaponFactories.Where(w => !w.Signature || w.Key == Rider.StartWeapon);
+
+    /// <summary>The gun the next stop starts with (the loadout if it's allowed for this rider, else their own).</summary>
+    public static UpgradeDatabase.WeaponEntry StartWeapon =>
+        LoadoutChoices.FirstOrDefault(w => w.Key == Loadout)
+        ?? UpgradeDatabase.FindWeapon(Rider.StartWeapon)
+        ?? UpgradeDatabase.WeaponFactories[0];
     public static bool HasSave => FileAccess.FileExists(FilePath);
 
     // ---------------------------------------------------------------- numbers from train cars
@@ -59,7 +71,8 @@ public static class Campaign
     public static float SilverMult => (1f + 0.15f * Car("saloon")) * OnTrain.Aggregate(1f, (m, c) => m * c.TrainSilverMult);
 
     // ---------------------------------------------------------------- save / load
-    public static void NewGame()
+    /// <param name="save">False = just set up a fresh journey in memory (the title screen before anyone boards).</param>
+    public static void NewGame(bool save = true)
     {
         Coal = StartCoal; Silver = StartSilver; Salvage = StartSalvage;
         TownId = "gravedust"; RiderId = "drifter";
@@ -67,8 +80,10 @@ public static class Campaign
         Cleared.Clear(); CarLevels.Clear();
         foreach (var c in TrainCarDef.All) CarLevels[c.Id] = c.StartLevel;
         Stops = Wins = Losses = 0; Day = 1;
+        Loadout = "";
         RunTown = null;
-        Save();
+        LastHaul = null;
+        if (save) Save();
     }
 
     public static bool Load()
@@ -85,6 +100,7 @@ public static class Campaign
         Wins = (int)cfg.GetValue(s, "wins", 0);
         Losses = (int)cfg.GetValue(s, "losses", 0);
         Day = (int)cfg.GetValue(s, "day", 1);
+        Loadout = (string)cfg.GetValue(s, "loadout", "");
         Hired.Clear();
         Hired.AddRange(((string)cfg.GetValue(s, "hired", "drifter,cole")).Split(',', StringSplitOptions.RemoveEmptyEntries).Where(id => CharacterDef.Find(id) != null));
         if (Hired.Count == 0) Hired.Add("drifter");
@@ -113,6 +129,7 @@ public static class Campaign
         cfg.SetValue(s, "wins", Wins);
         cfg.SetValue(s, "losses", Losses);
         cfg.SetValue(s, "day", Day);
+        cfg.SetValue(s, "loadout", Loadout);
         cfg.Save(FilePath);
     }
 
@@ -124,6 +141,20 @@ public static class Campaign
             var kv = pair.Split(':');
             if (kv.Length == 2 && int.TryParse(kv[1], out int n)) into[kv[0]] = n;
         }
+    }
+
+    /// <summary>Load the save, or set up a fresh journey in memory without saving (for showing the train).</summary>
+    public static void LoadOrFresh()
+    {
+        if (!Load()) NewGame(save: false);
+    }
+
+    /// <summary>The last stop's result, once (then forgotten).</summary>
+    public static Haul TakeLastHaul()
+    {
+        var h = LastHaul;
+        LastHaul = null;
+        return h;
     }
 
     /// <summary>Load the save, or start a new journey if there isn't one.</summary>
@@ -181,6 +212,16 @@ public static class Campaign
     {
         if (!Hired.Contains(id)) return "Hire them first.";
         RiderId = id;
+        Save();
+        return null;
+    }
+
+    /// <summary>Pick the starting gun ("" or the rider's own gun = use the rider's own).</summary>
+    public static string SetLoadout(string key)
+    {
+        key ??= "";
+        if (key != "" && LoadoutChoices.All(w => w.Key != key)) return "That gun isn't on the rack for this rider.";
+        Loadout = key == Rider.StartWeapon ? "" : key;
         Save();
         return null;
     }

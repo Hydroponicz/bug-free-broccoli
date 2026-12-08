@@ -30,6 +30,7 @@ public static class Sfx
         ["revolver_cock"] = new(0, -8f, 0.05f, 0.05f, 2, What: "Hammer click (fanning)"),
         ["gun_draw"] = new(0, -7f, 0.05f, 1.2f, 1, What: "Peacemaker drawn from leather"),
         ["gun_spin_holster"] = new(0, -10f, 0.05f, 3.5f, 1, What: "Twirl back into the holster"),
+        ["gatling"] = new(2, -8f, 0.1f, 0.045f, 4, What: "Gatling gun burst (Tiny)"),
         ["scattergun"] = new(2, -1f, 0.06f, 0.05f, 3, What: "Scattergun blast"),
         ["throw"] = new(0, -6f, 0.1f, 0.05f, 3, What: "Dynamite thrown"),
         ["fuse"] = new(0, -14f, 0.1f, 0.1f, 3, What: "Fuse sizzle"),

@@ -38,6 +38,19 @@
     for the rider when they stay on the train (e.g. Old Cole cuts coal use, Sister Mercy gives regen). Most are
     met by clearing a town, then hired with silver.
   - Saved to `user://campaign.cfg`. The main menu has Continue / New Journey; the old mode is "Quick Run".
+- **Walk around the train:** the main menu is now your own train rolling through the desert at sunset (the cars you've
+  built, smoke, spinning wheels, scenery sliding past). Board it and the camera swoops inside into a cutaway view.
+  - Walk between the cars (WASD) as whoever rides out next, and press **E** to use things: talk to **Smokestack Pete**
+    at the firebox for the map, travel and stopping the train; the **workbench** in the tender to upgrade cars; the
+    **Help Wanted board** to hire; the **gun rack** to pick your starting gun (new: loadouts); plus the logbook, coal heap,
+    weapons bench, medicine cabinet, bar and piano for a look at how things stand.
+  - Your **crew hang around** in their favourite cars with flavor lines. Talk to them to send them out on the next
+    stop instead (you swap places), hear what they're good for, or let them go.
+  - Esc opens the train's menu (the full ledger with map/cars/crew tabs, Almanac, Options, Main Menu).
+- **Tiny Tubbs (new crew):** a big, stout gunner who deserted Fort Perdition with its **Gatling gun**. +40 max health,
+  +1 armor, slower. On the train he cooks (+15 max health, +0.3 regen for the rider).
+- **Gatling Gun (new weapon):** Tiny's signature gun. Spins up, then hoses lead at the nearest zombie; spins down when
+  there's nothing to shoot. Signature guns never show up in level-ups for other characters.
   - Almanac has new Crew, Towns and Train tabs.
 - **Doc's prices fight back:** every tonic gets 60% pricier each time you buy it (for the whole run). Lucky Rabbit's
   Foot, Gunsmith's Tonic and Elixir of Vigor are one per visit, the rest two per visit, and rerolls can't bring them back.

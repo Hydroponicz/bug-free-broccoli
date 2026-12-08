@@ -5,9 +5,11 @@ namespace GravedustGulch;
 /// <summary>
 /// Entry point (attached to scenes/Main.tscn). Builds the world, wires systems together
 /// and runs the game state machine:
-///   Title -> Hub (the train) -> Playing (a stop) <-> (LevelUp | Paused | Shop) -> GameOver -> Hub
+///   Title (the train rolling by) -> Hub (walking around the train) <-> HubMenu
+///   Hub -> Playing (a stop) <-> (LevelUp | Paused | Shop) -> GameOver -> Hub
 ///   Title -> Playing (quick run, no train) -> GameOver -> Title
-/// Moving between the hub and a run reloads the scene; <see cref="Boot"/> says what to open next.
+/// The title screen and the hub are the same scene (<see cref="TrainWorld"/>): boarding just moves the
+/// camera inside. Moving between the train and a run reloads the scene; <see cref="Boot"/> says what to open next.
 /// </summary>
 public partial class Main : Node3D
 {
@@ -17,7 +19,7 @@ public partial class Main : Node3D
     /// <summary>Survive this long to see the dawn.</summary>
     public float RunLength => _runLength;
 
-    private enum State { Title, Hub, Playing, LevelUp, Paused, Shop, GameOver }
+    private enum State { Title, Hub, HubMenu, Playing, LevelUp, Paused, Shop, GameOver }
     private enum Boot { Title, QuickRun, Hub, Stop }
 
     /// <summary>Invulnerability after leaving the shop, so you don't step out into a free hit.</summary>
@@ -37,6 +39,8 @@ public partial class Main : Node3D
     private GameUI _ui;
     private DebugConsole _console;
     private SfxPlayer _sfx;
+    private TrainWorld _train;      // only on the title screen / hub (null during runs)
+    private bool _trainDirty;
     private static string _pendingTest; // Almanac "Test it" commands to run once the next run starts
     private readonly RandomNumberGenerator _rng = new();
 
@@ -58,6 +62,8 @@ public partial class Main : Node3D
     public Node3D World => _world;
     public GameUI UI => _ui;
     public SfxPlayer Sound => _sfx;
+    /// <summary>The walkable train (title screen and hub only; null during a run).</summary>
+    public TrainWorld Train => _train;
     public float RunTime => _runTime;
     public int Kills => _kills;
     public string StateName => _state.ToString();
@@ -79,22 +85,44 @@ public partial class Main : Node3D
 
     public void DebugStartRun()
     {
-        if (_state == State.Title) { Campaign.CancelRun(); StartRun(); }
+        if (_state is State.Title or State.Hub or State.HubMenu) { Campaign.CancelRun(); Reload(Boot.QuickRun); }
     }
 
-    /// <summary>Debug: open the train screen (from anywhere; abandons a stop in progress).</summary>
+    /// <summary>Debug: get on the train and walk around (from anywhere; abandons a stop in progress).</summary>
     public void DebugOpenHub()
     {
-        if (_state == State.Hub) { _ui.ShowHub(); return; }
+        if (_train != null) { BoardTrain(); return; }
         if (Campaign.InRun) Campaign.CancelRun();
         Campaign.LoadOrNew();
         Reload(Boot.Hub);
+    }
+
+    /// <summary>Debug: open a train panel ("map", "train", "crew"; full = the ledger with tabs), boarding first if needed.</summary>
+    public void DebugOpenPanel(string tab, bool full)
+    {
+        if (_train == null) { DebugOpenHub(); return; }
+        if (_state != State.Hub) BoardTrain();
+        _ui.ShowStation(tab, full);
+    }
+
+    /// <summary>Debug: the save changed under the train; rebuild it and refresh any open panel.</summary>
+    public void DebugRefreshTrain()
+    {
+        if (_train != null) _train.Rebuild();
+        _ui.RefreshHubPanel();
+    }
+
+    /// <summary>Debug: back out to the title screen (the train keeps rolling).</summary>
+    public void DebugTitle()
+    {
+        if (_train != null) EnterTitle(); else Reload(Boot.Title);
     }
 
     /// <summary>Debug: stop the train at the current town right now.</summary>
     public void DebugStop() => StopTrain();
 
     public bool IsCampaignRun => Campaign.InRun && _state is State.Playing or State.Paused or State.LevelUp or State.Shop;
+    public bool OnTrain => _state is State.Hub or State.HubMenu;
 
     public override void _Ready()
     {
@@ -138,6 +166,19 @@ public partial class Main : Node3D
         _traders = new TraderManager { Name = "Traders", Arena = _arena, Player = _player, World = _world, RunTime = () => _runTime };
         _world.AddChild(_traders);
 
+        _smokeTest = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--smoke-test") >= 0;
+        if (!_smokeTest && _boot is Boot.Title or Boot.Hub)
+        {
+            // The title screen and the hub are the train rolling through the desert. The arena is
+            // still built (debug commands expect it) but hidden and switched off.
+            Campaign.LoadOrFresh();
+            _world.Visible = false;
+            _world.ProcessMode = ProcessModeEnum.Disabled;
+            _sfx.SetAmbience(false);
+            _train = new TrainWorld { Name = "Train", Position = new Vector3(0, 0, 4000) };
+            AddChild(_train);
+        }
+
         _ui = new GameUI { Name = "UI" };
         AddChild(_ui);
 
@@ -148,9 +189,19 @@ public partial class Main : Node3D
         _spawner.Announce += text => _ui.Announce(text);
         _traders.Announce += text => _ui.Announce(text);
         _ui.ShopCloseRequested += CloseShop;
-        _ui.StartPressed += () => { Campaign.CancelRun(); StartRun(); };
+        _ui.StartPressed += () => { Campaign.CancelRun(); Reload(Boot.QuickRun); };
         _ui.HubPressed += GoToHub;
-        _ui.NewJourneyPressed += () => { Campaign.NewGame(); GoToHub(); };
+        _ui.NewJourneyPressed += () => { Campaign.NewGame(); _trainDirty = true; GoToHub(); };
+        _ui.HubPanelClosed += () => { if (_trainDirty) RebuildTrain(); };
+        _ui.HubChanged += () => _trainDirty = true;
+        _ui.HubTraveled += () => _train?.FullSteam();
+        if (_train != null)
+        {
+            _train.Blocked = () => _ui.HubOverlayOpen || DebugConsole.IsOpen || _state != State.Hub;
+            _train.DialogueRequested += d => _ui.ShowDialogue(d);
+            _train.PanelRequested += tab => _ui.ShowStation(tab);
+            _train.StopRequested += StopTrain;
+        }
         _ui.StopPressed += StopTrain;
         _ui.ResumePressed += Resume;
         _ui.RestartPressed += () => Reload(Campaign.InRun ? Boot.Stop : Boot.QuickRun);
@@ -164,7 +215,6 @@ public partial class Main : Node3D
         if (DebugConsole.IsAllowed)
             AddChild(_console = new DebugConsole { Name = "DebugConsole", Main = this });
 
-        _smokeTest = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--smoke-test") >= 0;
         if (_smokeTest)
         {
             Engine.TimeScale = 4.0;
@@ -181,7 +231,10 @@ public partial class Main : Node3D
                     CallDeferred(MethodName.StartRun);
                     break;
                 case Boot.Hub:
-                    EnterHub();
+                    EnterHub(instant: true);
+                    var haul = Campaign.TakeLastHaul();
+                    if (haul != null)
+                        _ui.Announce(haul.Survived ? $"BACK ABOARD: +{haul.Coal} COAL, +{haul.Salvage} SALVAGE, +${haul.Silver}" : "THE HAUL IS LOST. BUT YOU'RE ALIVE.");
                     break;
                 default:
                     EnterTitle();
@@ -193,8 +246,13 @@ public partial class Main : Node3D
     private void EnterTitle()
     {
         _state = State.Title;
-        GetTree().Paused = true;
         Input.MouseMode = Input.MouseModeEnum.Visible;
+        if (_train != null)
+        {
+            GetTree().Paused = false; // the train keeps rolling behind the menu
+            _train.ShowTitle(instant: false);
+        }
+        else GetTree().Paused = true;
         _ui.ShowTitle();
     }
 
@@ -202,18 +260,48 @@ public partial class Main : Node3D
     private void GoToHub()
     {
         Campaign.LoadOrNew();
-        if (_state == State.Title) EnterHub();
+        if (_train != null) BoardTrain();
         else Reload(Boot.Hub);
     }
 
-    private void EnterHub()
+    /// <summary>From the title screen (or the train's menu): step aboard and walk around.</summary>
+    private void BoardTrain()
+    {
+        if (_trainDirty) RebuildTrain();
+        EnterHub(instant: false);
+    }
+
+    private void RebuildTrain()
+    {
+        _trainDirty = false;
+        _train?.Rebuild();
+    }
+
+    private void EnterHub(bool instant)
     {
         Campaign.LoadOrNew();
         Campaign.CancelRun();
+        if (_train == null) { Reload(Boot.Hub); return; }
         _state = State.Hub;
-        GetTree().Paused = true;
+        GetTree().Paused = false;
         Input.MouseMode = Input.MouseModeEnum.Visible;
-        _ui.ShowHub();
+        _ui.ShowHubHud();
+        _train.Board(instant);
+    }
+
+    private void OpenHubMenu()
+    {
+        _state = State.HubMenu;
+        _ui.CloseDialogue();
+        _ui.ShowHubMenu();
+    }
+
+    private void CloseHubMenu()
+    {
+        if (_state != State.HubMenu) return;
+        if (_trainDirty) RebuildTrain();
+        _state = State.Hub;
+        _ui.ShowHubHud();
     }
 
     private void StopTrain()
@@ -225,6 +313,7 @@ public partial class Main : Node3D
 
     private void QuitToTitle()
     {
+        if (_train != null) { EnterTitle(); return; } // the train's menu: back out to the title screen
         // Leaving a stop early counts as not making it back: the haul is lost, then back to the train.
         if (Campaign.InRun && _state is State.Paused or State.Playing or State.LevelUp or State.Shop)
         {
@@ -247,8 +336,7 @@ public partial class Main : Node3D
             _runLength = town.RunSeconds;
             _spawner.HpScale = town.HpMult;
             _spawner.SpawnScale = town.SpawnMult;
-            var weapon = UpgradeDatabase.FindWeapon(Campaign.Rider.StartWeapon) ?? UpgradeDatabase.WeaponFactories[0];
-            UpgradeDatabase.GiveWeapon(_player, weapon, _enemies, _world);
+            UpgradeDatabase.GiveWeapon(_player, Campaign.StartWeapon, _enemies, _world);
             Campaign.ApplyRunBonuses(_player);
         }
         else
@@ -275,9 +363,11 @@ public partial class Main : Node3D
         switch (_state)
         {
             case State.Title:
+            case State.Hub:
+            case State.HubMenu:
                 _pendingTest = commands;
                 Campaign.CancelRun();
-                StartRun();
+                Reload(Boot.QuickRun);
                 break;
             case State.Paused:
                 Resume();
@@ -302,6 +392,7 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
+        if (_state == State.Hub && _train != null) _ui.UpdateHubHud(_train.Prompt);
         if (_state != State.Playing || GetTree().Paused) return; // paused by e.g. the debug console
 
         _runTime += (float)delta;
@@ -337,6 +428,9 @@ public partial class Main : Node3D
         {
             if (_state == State.Playing) Pause();
             else if (_state == State.Paused) Resume();
+            else if (_state == State.Hub && !_ui.HubOverlayOpen) OpenHubMenu();
+            else if (_state == State.HubMenu) CloseHubMenu();
+            else return;
             GetViewport().SetInputAsHandled();
         }
         else if (_state == State.Playing && e is InputEventMouseButton { Pressed: true })
@@ -357,7 +451,8 @@ public partial class Main : Node3D
     public void DebugOpenMenu(bool almanac)
     {
         if (_state == State.Playing) Pause();
-        if (_state is not (State.Title or State.Paused)) return;
+        if (_state == State.Hub) OpenHubMenu();
+        if (_state is not (State.Title or State.Paused or State.HubMenu)) return;
         if (almanac) _ui.OpenAlmanac(); else _ui.OpenOptions();
     }
 
@@ -371,6 +466,7 @@ public partial class Main : Node3D
 
     private void Resume()
     {
+        if (_state == State.HubMenu) { CloseHubMenu(); return; }
         if (_state != State.Paused) return;
         _state = State.Playing;
         GetTree().Paused = false;

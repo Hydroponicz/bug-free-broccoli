@@ -49,7 +49,11 @@ public static class DebugCommands
         ("Speed x3", "timescale 3"),
         ("Stats overlay", "overlay"),
         ("Almanac", "almanac"),
-        ("Train screen", "train"),
+        ("Walk the train", "train"),
+        ("Talk to Pete", "hub use stoker"),
+        ("Train ledger", "train ledger"),
+        ("Title screen", "train title"),
+        ("Ride as Tiny", "rider tiny"),
         ("+100 resources", "res all 100"),
         ("Hire everyone", "hire all"),
         ("Max the train", "upgrade all max"),
@@ -400,13 +404,13 @@ public static class DebugCommands
         void SaveAndRefresh()
         {
             Campaign.Save();
-            if (m.StateName == "Hub") m.UI.ShowHub();
+            m.DebugRefreshTrain();
         }
         c.Add(new DebugCommand
         {
-            Name = "train", Category = "Train & Map", Usage = "[open|info|reset]",
-            Description = "The train journey. 'open' = go to the train screen (abandons a stop), 'info' = resources, crew, map position, 'reset' = wipe the save and start a new journey.",
-            Suggest = i => i == 0 ? new[] { "open", "info", "reset" } : null,
+            Name = "train", Category = "Train & Map", Usage = "[open|title|ledger|info|reset]",
+            Description = "The train journey. 'open' = walk around the train (abandons a stop), 'title' = back to the title screen, 'ledger' = the map/cars/crew panel with tabs, 'info' = resources, crew, map position, 'reset' = wipe the save and start a new journey.",
+            Suggest = i => i == 0 ? new[] { "open", "title", "ledger", "info", "reset" } : null,
             Run = a =>
             {
                 switch (Arg(a, 0, "open").ToLowerInvariant())
@@ -421,10 +425,69 @@ public static class DebugCommands
                         Campaign.NewGame();
                         SaveAndRefresh();
                         return Ok("New journey started (save wiped).");
+                    case "title":
+                        m.DebugTitle();
+                        return Ok("Back to the title screen.");
+                    case "ledger":
+                        m.DebugOpenPanel("map", true);
+                        return Ok("Opened the train ledger (close the console).");
                     default:
                         m.DebugOpenHub();
-                        return Ok("To the train! (close the console)");
+                        return Ok("All aboard! Walk with WASD, E to use things (close the console).");
                 }
+            },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "hub", Category = "Train & Map", Usage = "<use|goto|panel|steam|speed> [what]",
+            Description = "The walkable train. 'use <key>' = talk to / use something (stoker, a crew id, gunrack, wanted, workbench, coal, logbook, armsbench, medicine, bar, piano), " +
+                          "'goto <car>' = step into a car, 'panel <map|train|crew>' = open that panel, 'steam' = full steam ahead, 'speed <m/s>' = how fast the desert rolls by (default 14).",
+            Suggest = i => i == 0 ? new[] { "use", "goto", "panel", "steam", "speed" }
+                : i == 1 ? (m.Train?.DebugKeys ?? Enumerable.Empty<string>()).Concat(TrainCarDef.All.Select(x => x.Id)).Concat(new[] { "map", "train", "crew" }).Distinct()
+                : null,
+            Run = a =>
+            {
+                string sub = Arg(a, 0, "").ToLowerInvariant();
+                if (sub == "panel") { m.DebugOpenPanel(Arg(a, 1, "map").ToLowerInvariant(), false); return Ok($"Opened the {Arg(a, 1, "map")} panel."); }
+                if (m.Train == null) { m.DebugOpenHub(); return Err("Not on the train: boarding now. Run the command again once you're aboard."); }
+                if (!m.OnTrain) m.DebugOpenHub();
+                switch (sub)
+                {
+                    case "use":
+                        var key = Arg(a, 1, "stoker");
+                        return m.Train.DebugUse(key) ? Ok($"Using '{key}' (close the console to see it).")
+                            : Err($"Nothing called '{key}' on the train. Try: {string.Join(", ", m.Train.DebugKeys)}");
+                    case "goto":
+                        var car = Arg(a, 1, "bunk");
+                        return m.Train.DebugGoTo(car) ? Ok($"You're in the {TrainCarDef.Find(car)?.Name ?? car}.")
+                            : Err($"No '{car}' on this train. Built: {string.Join(", ", m.Train.Layout.Cars.Select(x => x.Id))}");
+                    case "steam":
+                        m.Train.FullSteam(6f);
+                        return Ok("Full steam ahead!");
+                    case "speed":
+                        float v = F(Arg(a, 1, "14"));
+                        m.Train.Scenery.TargetSpeed = v;
+                        return Ok($"The desert rolls by at {v:0} m/s.");
+                    default:
+                        return Err("use, goto, panel, steam or speed");
+                }
+            },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "loadout", Category = "Train & Map", Usage = "[weapon|clear]",
+            Description = "The gun the rider starts stops with (the gun rack on the train). No argument = show the choices. Signature guns (gatling) only work for their owner.",
+            Suggest = i => i == 0 ? WeaponKeys.Append("clear") : null,
+            Run = a =>
+            {
+                Campaign.LoadOrNew();
+                if (a.Length == 0)
+                    return Ok($"{Campaign.Rider.Name} starts with: {Campaign.StartWeapon.Name}") + "\n" +
+                           Dim("  Choices: " + string.Join(", ", Campaign.LoadoutChoices.Select(w => w.Key)));
+                var err = Campaign.SetLoadout(a[0] == "clear" ? "" : a[0].ToLowerInvariant());
+                if (err != null) return Err(err);
+                SaveAndRefresh();
+                return Ok($"{Campaign.Rider.Name} will start with the {Campaign.StartWeapon.Name}.");
             },
         });
         c.Add(new DebugCommand

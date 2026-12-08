@@ -74,10 +74,15 @@ command, and it's printed in the console when you click it, so you pick up the c
 ### Train & map (the journey)
 | Command | What it does |
 |---|---|
-| `train [open\|info\|reset]` | Go to the train screen (abandons a stop), show resources/crew/bonuses/cleared towns, or wipe the save and start a new journey |
+| `train [open\|title\|ledger\|info\|reset]` | Walk around the train (abandons a stop), back out to the title screen, open the ledger (map/cars/crew tabs), show resources/crew/bonuses/cleared towns, or wipe the save and start a new journey |
+| `hub use <key>` | Talk to / use something on the train: `stoker`, a crew id, `gunrack`, `wanted`, `workbench`, `coal`, `logbook`, `armsbench`, `medicine`, `bar`, `piano` |
+| `hub goto <car>` | Step into a car: `locomotive`, `tender`, `bunk`, `armory`, `infirmary`, `saloon` (if built) |
+| `hub panel <map\|train\|crew>` | Open the map (Pete), workbench or Help Wanted panel directly |
+| `hub steam` / `hub speed <m/s>` | Full steam ahead for a few seconds / set how fast the desert rolls by (default 14) |
+| `loadout [weapon\|clear]` | Show or set the gun the rider starts stops with (the gun rack). `gatling` only works for Tiny |
 | `res <coal\|silver\|salvage\|all> <amount>` | Add (or remove) train resources: `res all 500` |
-| `hire <character\|all>` | Hire for free, ignoring locks and bunks: `drifter`, `cole`, `mercy`, `dolly`, `bill`, `sal`, `hattie`, `hank` |
-| `rider <character>` | Who rides out on the next stop |
+| `hire <character\|all>` | Hire for free, ignoring locks and bunks: `drifter`, `cole`, `mercy`, `dolly`, `bill`, `sal`, `hattie`, `hank`, `tiny` |
+| `rider <character>` | Who rides out on the next stop (on the train you become them) |
 | `upgrade <car\|all> <level\|max>` | Set a train car's level: `locomotive`, `tender`, `bunk`, `armory`, `infirmary`, `saloon` |
 | `travel <town>` | Move the train anywhere for free (see `list towns`) |
 | `cleartown <town\|all>` | Mark towns cleared (unlocks their recruits) |
@@ -128,6 +133,10 @@ the console, so new ones show up automatically. Pickups, events and places are l
 - **Ragdoll pile-up:** `corpses life 0; corpses max 200; give all; maxweapons; horde`
 - **Try a character:** `rider hattie; stop` (Hattie on a stop at the train's town)
 - **Late-game train:** `res all 1000; hire all; upgrade all max; travel perdition; train`
+- **Walk the whole train:** `hire all; upgrade all max; train`, then `hub goto saloon`, `hub use tiny`, `hub use piano`
+- **Try Tiny and his Gatling:** `rider tiny; stop` (or in a quick run: `give gatling; spawn cowpoke 40`)
+- **Gatling spin-up:** `spawning off; give gatling; spawn cowpoke 20; timescale 0.3`
+- **Title screen:** `train title` (the train you've built rolls past behind the menu)
 - **Test the haul screen:** `stop`, then `haul 20 10; win`
 - **Sound check:** `sound list`, then `sound play explosion`, `sound play boss_roar`... and `sound stats` during a big fight
 - **Health bars:** `healthbars always` to see every bar; `healthbars hit` for the normal fade-after-5-s

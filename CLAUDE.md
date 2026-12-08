@@ -15,8 +15,12 @@ Godot 4.7.2 (.NET / C#) Western zombie survivors-like, aimed at a Steam release.
 
 ## Train journey (campaign)
 - `scripts/Campaign/`: `Campaign.cs` holds the saved state (`user://campaign.cfg`) and all the rules (travel, hiring,
-  upgrades, run bonuses, haul). The hub screen is `scripts/UI/TrainHub.cs` (+ `MapView.cs`). Main reloads the scene
-  between the hub and a stop (`Main.Boot`).
+  upgrades, loadout, run bonuses, haul). Main reloads the scene between the train and a stop (`Main.Boot`).
+- The title screen and the hub are the same walkable train: `scripts/Hub/TrainWorld.cs` (built by `TrainInterior.cs`,
+  scenery in `Scenery.cs`). Things you can use are `Interactable`s; conversations are `Dialogue` pages shown by
+  `scripts/UI/DialogueBox.cs`. The map / workbench / Help Wanted panels are `scripts/UI/TrainHub.cs` (+ `MapView.cs`).
+- New crew need `Lines` (flavor) and a `HangOut` car. A new car needs a room in `TrainInterior.PassengerCar` (spots for
+  crew, stations to use).
 
 ## Menus
 - Player options live in `scripts/Core/Settings.cs` (saved to `user://settings.cfg`) with a row in `scripts/UI/OptionsMenu.cs`.

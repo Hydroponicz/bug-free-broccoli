@@ -291,6 +291,18 @@ public partial class AlmanacMenu : Control
         AddPickup(PickupKind.Coal, "Coal Lump", "Train stops only. Zombies (miners most of all) drop coal for the train's tender. Banked only if you survive.", "coal");
         AddPickup(PickupKind.Salvage, "Salvage Crate", "Train stops only. Parts and planks for upgrading the train. Miners and the Undertaker carry them. Banked only if you survive.", "salvage");
 
+        // The train itself (listed by hand)
+        Add("Train", new Entry("Walking the Iron Hearse", "Your hub",
+            "Between stops you walk around inside the train (WASD, E to use). Everyone you've hired hangs around in their favourite car: talk to them for a word, " +
+            "to send them out on the next stop instead of you, or to let them go.\n\n" +
+            $"{Gold("Smokestack Pete")} (the locomotive cab) feeds the firebox. Talk to him to open the map, travel and stop the train.\n" +
+            $"{Gold("Gun rack")} (bunk car): choose the gun the rider starts with.\n" +
+            $"{Gold("Help Wanted board")} (bunk car): hire crew.\n" +
+            $"{Gold("Workbench")} (coal tender): build and upgrade cars.\n" +
+            $"{Gold("Logbook")}, {Gold("coal heap")}, {Gold("weapons bench")}, {Gold("medicine cabinet")}, {Gold("bar")} and {Gold("piano")}: a look at how the journey's going, and some flavor.\n\n" +
+            Dim($"Console: {Cmd("train")}, {Cmd("hub use stoker")}, {Cmd("hub goto saloon")}, {Cmd("loadout")}"),
+            n => n.AddChild(CharacterModel.Create(CharacterDef.Stoker)), null));
+
         // Events & places (listed by hand)
         Add("Events", new Entry("The Horde", "Event", "Every minute a ring of zombies rises around you. It gets thicker as the night goes on.\n\n" + Dim($"Console: {Cmd("horde")}"),
             n => EnemyDef.Cowpoke.BuildModel(n), new[] { new Test("Trigger it", "horde") }));
@@ -332,17 +344,7 @@ public partial class AlmanacMenu : Control
     };
 
     // ---------- Simple preview models ----------
-    private static void BuildCharacter(Node3D n, CharacterDef c)
-    {
-        Art.Box(n, new Vector3(0.22f, 0.8f, 0.24f), c.Pants, new Vector3(-0.15f, 0.4f, 0));
-        Art.Box(n, new Vector3(0.22f, 0.8f, 0.24f), c.Pants, new Vector3(0.15f, 0.4f, 0));
-        Art.Box(n, new Vector3(0.62f, 0.75f, 0.36f), c.Coat, new Vector3(0, 1.17f, 0));
-        Art.Box(n, new Vector3(0.3f, 0.55f, 0.02f), c.Shirt, new Vector3(0, 1.25f, 0.19f));
-        Art.Box(n, new Vector3(0.16f, 0.6f, 0.16f), c.Coat, new Vector3(-0.4f, 1.15f, 0.05f));
-        Art.Box(n, new Vector3(0.16f, 0.6f, 0.16f), c.Coat, new Vector3(0.4f, 1.15f, 0.05f));
-        Art.Sphere(n, 0.2f, c.Skin, new Vector3(0, 1.74f, 0));
-        Art.Hat(n, new Vector3(0, 1.88f, 0), c.HatColor, 1f, new Vector3(-6, 0, 0));
-    }
+    private static void BuildCharacter(Node3D n, CharacterDef c) => n.AddChild(CharacterModel.Create(c));
 
     private static void BuildTownIcon(Node3D n, TownDef t)
     {

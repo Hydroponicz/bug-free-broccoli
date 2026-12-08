@@ -5,15 +5,21 @@ using Godot;
 namespace GravedustGulch;
 
 /// <summary>
-/// The train: your hideout between stops. Three tabs:
-///   Map   - pick a town along the tracks and travel (costs coal), or stop the train and fight here.
-///   Train - upgrade the cars with silver + salvage.
-///   Crew  - hire characters, choose who rides out; everyone left aboard gives a passive bonus.
+/// The train's paperwork, opened from things on the walkable train (or as the full "ledger" with tabs
+/// from the train's pause menu / debug console):
+///   Map   - Smokestack Pete: pick a town along the tracks and travel (costs coal), or stop the train and fight.
+///   Train - the workbench: upgrade the cars with silver + salvage.
+///   Crew  - the Help Wanted board: hire characters, choose who rides out; everyone left aboard gives a passive bonus.
 /// </summary>
 public partial class TrainHub : Control
 {
     public event Action StopRequested;
-    public event Action MenuRequested;
+    /// <summary>The Back button (or Esc): go back to walking around the train.</summary>
+    public event Action Closed;
+    /// <summary>Something about the train changed (hired, dismissed, rider, upgrade, travel): rebuild the 3D train.</summary>
+    public event Action Changed;
+    /// <summary>The train moved to another town.</summary>
+    public event Action Traveled;
 
     private Label _resources, _status;
     private Control _mapTab, _trainTab, _crewTab;
@@ -45,9 +51,9 @@ public partial class TrainHub : Control
         _resources.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _resources.VerticalAlignment = VerticalAlignment.Center;
         top.AddChild(_resources);
-        var menu = new Button { Text = "Main Menu", CustomMinimumSize = new Vector2(160, 44) };
-        menu.Pressed += () => MenuRequested?.Invoke();
-        top.AddChild(menu);
+        var back = new Button { Text = "Back to the train", CustomMinimumSize = new Vector2(220, 44) };
+        back.Pressed += () => Closed?.Invoke();
+        top.AddChild(back);
 
         _tabBar = new HBoxContainer();
         _tabBar.AddThemeConstantOverride("separation", 8);
@@ -66,13 +72,19 @@ public partial class TrainHub : Control
         ShowTab(_mapTab);
     }
 
-    public void Open()
+    /// <summary>Open on a tab ("map", "train", "crew"). full = show the tab bar (the ledger); otherwise just that page.</summary>
+    public string CurrentTab => _trainTab.Visible ? "train" : _crewTab.Visible ? "crew" : "map";
+    public bool Full => _tabBar.Visible;
+
+    public void Open(string tab = "map", bool full = true)
     {
         Visible = true;
         Say("");
+        _tabBar.Visible = full;
+        var page = tab switch { "train" => _trainTab, "crew" => _crewTab, _ => _mapTab };
         RefreshAll();
-        ShowTab(_mapTab);
-        _map.FocusCurrent();
+        ShowTab(page);
+        if (page == _mapTab) _map.FocusCurrent();
     }
 
     private void AddTab(string name, Control tab)
@@ -157,7 +169,7 @@ public partial class TrainHub : Control
         _townInfo.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
         if (here)
         {
-            _townInfo.AddChild(Wrap($"Riding out: {Campaign.Rider.Name} ({Campaign.Rider.Title}). Change in the Crew tab.", 17));
+            _townInfo.AddChild(Wrap($"Riding out: {Campaign.Rider.Name} ({Campaign.Rider.Title}) with the {Campaign.StartWeapon.Name}. Talk to a crewmate to send them instead; change guns at the gun rack.", 17));
             var stop = new Button { Text = "STOP THE TRAIN & FIGHT", CustomMinimumSize = new Vector2(0, 60) };
             stop.AddThemeFontSizeOverride("font_size", 24);
             stop.Pressed += () => StopRequested?.Invoke();
@@ -179,6 +191,8 @@ public partial class TrainHub : Control
                     Say($"Chugga-chugga... the Iron Hearse pulls into {t.Name}.");
                     _map.Select(t);
                     RefreshAll();
+                    Traveled?.Invoke();
+                    Changed?.Invoke();
                 };
                 _townInfo.AddChild(go);
                 if (Campaign.Coal < cost) _townInfo.AddChild(Wrap("Not enough coal. Stop the train here and fight for some.", 15, new Color(1f, 0.55f, 0.45f)));
@@ -239,6 +253,7 @@ public partial class TrainHub : Control
                 Sfx.Ui("cash_register");
                 Say($"The {TrainCarDef.Find(id).Name} is now level {Campaign.Car(id)}.");
                 RefreshAll();
+                Changed?.Invoke();
             };
             box.AddChild(b);
         }
@@ -289,12 +304,12 @@ public partial class TrainHub : Control
             if (hired)
             {
                 var ride = new Button { Text = rider ? "Riding out" : "Ride out", Disabled = rider, CustomMinimumSize = new Vector2(0, 40) };
-                ride.Pressed += () => { Campaign.SetRider(id); Say($"{ch.Name} will ride out on the next stop."); RefreshAll(); };
+                ride.Pressed += () => { Campaign.SetRider(id); Say($"{ch.Name} will ride out on the next stop."); RefreshAll(); Changed?.Invoke(); };
                 buttons.AddChild(ride);
                 if (ch != CharacterDef.Drifter)
                 {
                     var dismiss = new Button { Text = "Dismiss", CustomMinimumSize = new Vector2(0, 36) };
-                    dismiss.Pressed += () => { var err = Campaign.Dismiss(id); Say(err ?? $"{ch.Name} packs up and leaves the train.", err == null); RefreshAll(); };
+                    dismiss.Pressed += () => { var err = Campaign.Dismiss(id); Say(err ?? $"{ch.Name} packs up and leaves the train.", err == null); RefreshAll(); Changed?.Invoke(); };
                     buttons.AddChild(dismiss);
                 }
             }
@@ -309,6 +324,7 @@ public partial class TrainHub : Control
                     Sfx.Ui("cash_register");
                     Say($"{ch.Name} throws a bedroll in the bunk car.");
                     RefreshAll();
+                    Changed?.Invoke();
                 };
                 buttons.AddChild(hire);
                 if (!can) buttons.AddChild(Wrap(why, 14, new Color(1f, 0.6f, 0.5f)));

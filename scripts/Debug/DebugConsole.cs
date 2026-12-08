@@ -145,7 +145,9 @@ public partial class DebugConsole : CanvasLayer
         _input.ReleaseFocus();
         // Hand control back according to what the game is doing now (a command may have changed it).
         bool playing = Main != null && Main.StateName == "Playing";
-        GetTree().Paused = !playing;
+        // The train keeps rolling on the title screen and while you walk around it.
+        bool live = playing || (Main != null && Main.Train != null && Main.StateName is "Title" or "Hub" or "HubMenu");
+        GetTree().Paused = !live;
         Input.MouseMode = playing ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
     }
 

@@ -81,35 +81,36 @@ public partial class Player : CharacterBody3D
     {
         _model = new Node3D { Rotation = new Vector3(0, Mathf.Pi, 0) }; // face away from camera
         AddChild(_model);
-        _legL = new Node3D { Position = new Vector3(-0.15f, 0.8f, 0) };
-        _legR = new Node3D { Position = new Vector3(0.15f, 0.8f, 0) };
-        _model.AddChild(_legL); _model.AddChild(_legR);
         var look = Character ?? CharacterDef.Drifter;
-        Art.Box(_legL, new Vector3(0.22f, 0.8f, 0.24f), look.Pants, new Vector3(0, -0.4f, 0));
-        Art.Box(_legR, new Vector3(0.22f, 0.8f, 0.24f), look.Pants, new Vector3(0, -0.4f, 0));
-        Art.Box(_legL, new Vector3(0.24f, 0.18f, 0.34f), Art.Black, new Vector3(0, -0.75f, 0.05f));
-        Art.Box(_legR, new Vector3(0.24f, 0.18f, 0.34f), Art.Black, new Vector3(0, -0.75f, 0.05f));
+        float g = look.Girth;
+        float legX = 0.15f * Mathf.Sqrt(g);
+        _legL = new Node3D { Position = new Vector3(-legX, 0.8f, 0) };
+        _legR = new Node3D { Position = new Vector3(legX, 0.8f, 0) };
+        _model.AddChild(_legL); _model.AddChild(_legR);
+        var legSize = new Vector3(0.22f * Mathf.Sqrt(g), 0.8f, 0.24f * Mathf.Sqrt(g));
+        Art.Box(_legL, legSize, look.Pants, new Vector3(0, -0.4f, 0));
+        Art.Box(_legR, legSize, look.Pants, new Vector3(0, -0.4f, 0));
+        Art.Box(_legL, new Vector3(legSize.X + 0.02f, 0.18f, 0.34f), Art.Black, new Vector3(0, -0.75f, 0.05f));
+        Art.Box(_legR, new Vector3(legSize.X + 0.02f, 0.18f, 0.34f), Art.Black, new Vector3(0, -0.75f, 0.05f));
 
-        // Duster coat, shirt, belt
-        Art.Box(_model, new Vector3(0.62f, 0.75f, 0.36f), look.Coat, new Vector3(0, 1.17f, 0));
-        Art.Box(_model, new Vector3(0.3f, 0.55f, 0.02f), look.Shirt, new Vector3(0, 1.25f, 0.19f));
-        Art.Box(_model, new Vector3(0.64f, 0.1f, 0.38f), Art.Black, new Vector3(0, 0.85f, 0));
-        Art.Box(_model, new Vector3(0.1f, 0.08f, 0.02f), Art.Gold, new Vector3(0, 0.85f, 0.2f));
+        // Duster coat, shirt, belt (and a belly for the stout ones)
+        CharacterModel.BuildTorso(_model, look);
         // Arms. The model faces +Z, so the character's right side is -X.
-        RightArm = new ArmMount { Name = "RightArm", Position = new Vector3(-0.4f, 1.45f, 0) };
-        LeftArm = new ArmMount { Name = "LeftArm", Position = new Vector3(0.4f, 1.45f, 0) };
+        float sx = CharacterModel.ShoulderX(g);
+        RightArm = new ArmMount { Name = "RightArm", Position = new Vector3(-sx, 1.45f, 0) };
+        LeftArm = new ArmMount { Name = "LeftArm", Position = new Vector3(sx, 1.45f, 0) };
         _model.AddChild(RightArm);
         _model.AddChild(LeftArm);
         RightArm.Build(look.Coat, look.Skin);
         LeftArm.Build(look.Coat, look.Skin);
         // Gun belt holster on the right hip (the Peacemaker lives here between draws).
-        RightHolster = new Node3D { Name = "RightHolster", Position = new Vector3(-0.37f, 0.95f, 0.03f), RotationDegrees = new Vector3(-90, 0, 0) };
+        float hip = 0.32f * g + 0.05f;
+        RightHolster = new Node3D { Name = "RightHolster", Position = new Vector3(-hip, 0.95f, 0.03f), RotationDegrees = new Vector3(-90, 0, 0) };
         _model.AddChild(RightHolster);
         Art.Box(RightHolster, new Vector3(0.11f, 0.13f, 0.3f), Art.Leather.Darkened(0.35f), new Vector3(0, 0.03f, -0.2f));
-        Art.Box(_model, new Vector3(0.06f, 0.14f, 0.12f), Art.Black, new Vector3(-0.34f, 0.87f, 0.03f)); // belt loop
-        // Head, bandana, hat
+        Art.Box(_model, new Vector3(0.06f, 0.14f, 0.12f), Art.Black, new Vector3(-hip + 0.03f, 0.87f, 0.03f)); // belt loop
+        // Head and hat
         Art.Sphere(_model, 0.2f, look.Skin, new Vector3(0, 1.74f, 0));
-        Art.Box(_model, new Vector3(0.36f, 0.14f, 0.1f), look.Shirt, new Vector3(0, 1.6f, 0.14f));
         Art.Hat(_model, new Vector3(0, 1.88f, 0), look.HatColor, 1f, new Vector3(-6, 0, 0));
     }
 

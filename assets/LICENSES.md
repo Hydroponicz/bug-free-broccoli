@@ -59,6 +59,8 @@ from Freesound's high-quality previews.
 | `revolver_cock.ogg` | [revolvercock1.wav by Dredile](https://freesound.org/people/Dredile/sounds/111676/) | Dredile | CC0 1.0 |
 | `revolver_shot_1.ogg` | [Desert Eagle Gunshot by elliotlp](https://freesound.org/people/elliotlp/sounds/330634/) | elliotlp | CC0 1.0 |
 | `revolver_shot_2.ogg` | [snub_nose_357_magnum_noisegate-17.80.wav by DarkShroom](https://freesound.org/people/DarkShroom/sounds/645316/) | DarkShroom | CC0 1.0 |
+| `gatling_1.ogg` | Made from `revolver_shot_1.ogg` (pitched up and shortened) | elliotlp | CC0 1.0 |
+| `gatling_2.ogg` | Made from `revolver_shot_2.ogg` (pitched up and shortened) | DarkShroom | CC0 1.0 |
 | `scattergun_1.ogg` | [shotgun shoot by MrGungus](https://freesound.org/people/MrGungus/sounds/773873/) | MrGungus | CC0 1.0 |
 | `scattergun_2.ogg` | [shotgun with clink.mp3 by CraftyIndividual](https://freesound.org/people/CraftyIndividual/sounds/418435/) | CraftyIndividual | CC0 1.0 |
 | `throw.ogg` | [Throwing / Whip Effect by denao270](https://freesound.org/people/denao270/sounds/346373/) | denao270 | CC0 1.0 |
