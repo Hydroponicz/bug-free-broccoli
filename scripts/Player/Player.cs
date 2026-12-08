@@ -53,8 +53,8 @@ public partial class Player : CharacterBody3D
 
     public override void _Ready()
     {
-        CollisionLayer = 2;
-        CollisionMask = 1;
+        CollisionLayer = Layers.Player;
+        CollisionMask = Layers.World | Layers.Buildings;
         FloorSnapLength = 0.3f;
         Health = Stats.MaxHealth;
 

@@ -30,6 +30,74 @@ public static class Art
     public static readonly Color HolyGlow = new(1.00f, 0.88f, 0.55f);
 
     private static readonly Dictionary<(Color, bool, float), StandardMaterial3D> Materials = new();
+    private static readonly Dictionary<(string, Color, float), StandardMaterial3D> TexturedMaterials = new();
+    private static readonly Dictionary<Material, StandardMaterial3D> FadedMaterials = new();
+
+    /// <summary>Global switch (debug "textures off") to compare against flat colours.</summary>
+    public static bool TexturesEnabled = true;
+
+    /// <summary>
+    /// A PBR material using CC0 textures from assets/textures/{name}_albedo/_normal/_rough.jpg
+    /// (see assets/LICENSES.md). Uses world-space triplanar mapping so it tiles correctly on any
+    /// primitive without UVs. scale = texture repeats per metre. Falls back to a flat colour if missing.
+    /// </summary>
+    public static StandardMaterial3D Tex(string name, Color tint, float scale = 0.5f)
+    {
+        var key = (name, tint, scale);
+        if (TexturedMaterials.TryGetValue(key, out var mat)) return mat;
+
+        string basePath = $"res://assets/textures/{name}";
+        if (!TexturesEnabled || !ResourceLoader.Exists(basePath + "_albedo.jpg"))
+            return Mat(tint);
+
+        mat = new StandardMaterial3D
+        {
+            AlbedoColor = tint,
+            AlbedoTexture = GD.Load<Texture2D>(basePath + "_albedo.jpg"),
+            Uv1Triplanar = true,
+            Uv1WorldTriplanar = true,
+            Uv1Scale = Vector3.One * scale,
+            Uv1TriplanarSharpness = 4f,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+        };
+        if (ResourceLoader.Exists(basePath + "_normal.jpg"))
+        {
+            mat.NormalEnabled = true;
+            mat.NormalTexture = GD.Load<Texture2D>(basePath + "_normal.jpg");
+        }
+        if (ResourceLoader.Exists(basePath + "_rough.jpg"))
+        {
+            mat.RoughnessTexture = GD.Load<Texture2D>(basePath + "_rough.jpg");
+            mat.RoughnessTextureChannel = BaseMaterial3D.TextureChannel.Green;
+            mat.Roughness = 1f;
+        }
+        TexturedMaterials[key] = mat;
+        return mat;
+    }
+
+    /// <summary>Forget cached textured materials (used by the debug "textures" toggle before a restart).</summary>
+    public static void ClearTextureCache()
+    {
+        TexturedMaterials.Clear();
+        FadedMaterials.Clear();
+    }
+
+    /// <summary>See-through copy of a material, used when a building wall blocks the camera.</summary>
+    public static StandardMaterial3D Faded(Material source)
+    {
+        if (FadedMaterials.TryGetValue(source, out var faded)) return faded;
+        faded = source is StandardMaterial3D sm ? (StandardMaterial3D)sm.Duplicate() : new StandardMaterial3D();
+        var c = faded.AlbedoColor;
+        faded.AlbedoColor = new Color(c.R, c.G, c.B, 0.18f);
+        faded.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+        faded.CullMode = BaseMaterial3D.CullModeEnum.Back;
+        faded.ShadowToOpacity = false;
+        FadedMaterials[source] = faded;
+        return faded;
+    }
+
+    public static MeshInstance3D TexBox(Node3D p, Vector3 size, string tex, Color tint, Vector3 pos, Vector3? rot = null, float scale = 0.5f, bool shadows = true) =>
+        Add(p, BoxMesh(size), Tex(tex, tint, scale), pos, rot, null, shadows);
     private static readonly Dictionary<string, Mesh> Meshes = new();
 
     public static StandardMaterial3D Mat(Color color, bool emissive = false, float emissionEnergy = 2f)

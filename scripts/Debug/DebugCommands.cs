@@ -39,6 +39,7 @@ public static class DebugCommands
         ("10 Miners", "spawn miner 10"),
         ("Kill all", "killall"),
         ("Spawning on/off", "spawning"),
+        ("Go to saloon", "goto saloon"),
         ("Skip +1 min", "skip 60"),
         ("Speed x1", "timescale 1"),
         ("Speed x3", "timescale 3"),
@@ -286,6 +287,23 @@ public static class DebugCommands
             },
         });
 
+        c.Add(new DebugCommand
+        {
+            Name = "paths", Category = "Zombies", Usage = "[on|off|info]",
+            Description = "Zombie pathfinding (flow field around buildings/through doors). 'off' = old walk-straight behaviour, for comparison.",
+            Suggest = i => i == 0 ? new[] { "on", "off", "info" } : null,
+            Run = a =>
+            {
+                var f = m.Enemies.Flow;
+                if (f == null) return Err("No flow field.");
+                if (Arg(a, 0) == "info")
+                    return Ok($"Flow field {(f.Enabled ? "on" : "OFF")}: {f.Size}x{f.Size} cells, {f.BlockedCount} blocked, " +
+                              $"recomputed {f.ComputeCount} times, last took {f.LastComputeMs:0.00} ms. Walking distance from you to (0,0): {f.DistanceAt(Vector3.Zero):0.0} m");
+                f.Enabled = OnOff(Arg(a, 0)) ?? !f.Enabled;
+                return Ok($"Pathfinding {(f.Enabled ? "on" : "OFF")}");
+            },
+        });
+
         // ------------------------------------------------------------ Trader & money
         c.Add(new DebugCommand
         {
@@ -372,6 +390,34 @@ public static class DebugCommands
             Name = "timescale", Category = "Run & World", Usage = "<multiplier>", Description = "Game speed. 0.25 = slow motion, 3 = fast forward.",
             Suggest = i => i == 0 ? new[] { "0.25", "0.5", "1", "2", "3", "5" } : null,
             Run = a => { Engine.TimeScale = Mathf.Clamp(F(a[0]), 0.05f, 10f); return Ok($"Time scale x{Engine.TimeScale}"); },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "goto", Category = "Run & World", Usage = "<building>",
+            Description = "Teleport to a building's front door, e.g. 'goto saloon'.",
+            Suggest = i => i == 0 ? m.Arena.Buildings.Select(b => b.Name.ToString().ToLowerInvariant()) : null,
+            Run = a =>
+            {
+                var b = m.Arena.Buildings.FirstOrDefault(x => x.Name.ToString().Equals(Arg(a, 0, ""), StringComparison.OrdinalIgnoreCase));
+                if (b == null) return Err($"Buildings: {string.Join(", ", m.Arena.Buildings.Select(x => x.Name.ToString().ToLowerInvariant()))}");
+                var door = b.GlobalTransform * new Vector3(0, 1f, b.Depth / 2 + 2.5f);
+                m.Player.GlobalPosition = door;
+                m.Player.Rig?.SnapToTarget();
+                return Ok($"At the {b.Sign} door.");
+            },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "textures", Category = "Run & World", Usage = "<on|off>",
+            Description = "Use the CC0 textures or flat colours (restarts the run to rebuild the world).",
+            Suggest = i => i == 0 ? new[] { "on", "off" } : null,
+            Run = a =>
+            {
+                Art.TexturesEnabled = OnOff(Arg(a, 0)) ?? !Art.TexturesEnabled;
+                Art.ClearTextureCache();
+                m.DebugRestart();
+                return null;
+            },
         });
         c.Add(new DebugCommand { Name = "magnet", Category = "Run & World", Description = "Pull every gold nugget to you.", Run = _ => { m.Pickups.MagnetizeAll(); return Ok("Gold incoming."); } });
         c.Add(new DebugCommand

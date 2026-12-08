@@ -55,6 +55,7 @@ command, and it's printed in the console when you click it, so you pick up the c
 | `killall` | Kill every zombie (drops loot) |
 | `spawning [on\|off]` | Stop/start automatic spawning, so you can test in peace |
 | `maxzombies <count>` | Change the zombie cap (stress test performance) |
+| `paths [on\|off\|info]` | Zombie pathfinding (flow field). `off` = old walk-straight behaviour for comparison; `info` = grid stats and timings |
 | `xray [on\|off\|labels]` | **See every zombie through walls**, colour-coded: cowpoke red, coyote orange, miner purple, Undertaker green, Doc's wagon cyan. `xray labels` adds a name + HP readout above each one |
 
 ### Trader & money
@@ -74,6 +75,8 @@ command, and it's printed in the console when you click it, so you pick up the c
 | `time <seconds\|mm:ss>` | Jump the run clock: difficulty, sky colour and boss timer follow (`time 14:30`) |
 | `skip <seconds>` | Move the clock forward |
 | `timescale <x>` | Slow motion (`0.25`) or fast forward (`3`) |
+| `goto <building>` | Teleport to a building's door: `saloon`, `bank`, `generalstore`, `sheriff`, `undertaker`, `hotel` |
+| `textures <on\|off>` | CC0 textures vs flat colours (restarts the run) |
 | `magnet` | Pull all gold to you |
 | `dmgnumbers [on\|off]` | Floating damage numbers |
 | `start` | Start a run from the title screen |
@@ -87,6 +90,7 @@ command, and it's printed in the console when you click it, so you pick up the c
 - **Try a late-game build:** `god; time 12:00; give all; maxweapons; perk all 5`
 - **Boss fight:** `spawning off; killall; spawn undertaker`
 - **Test the trader:** `money 200; trader here` then walk up and press **E**, or just `money 200; shop`
+- **Watch the pathfinding:** `xray; spawning off; goto saloon` then walk inside and `spawn cowpoke 30`: they come in through the door
 - **Hunt for zombies stuck behind buildings:** `xray labels`
 - **Performance test:** `god; maxzombies 600; spawn cowpoke 500` then press **F3**
 

@@ -11,8 +11,12 @@ public partial class Arena : Node3D
 {
     public const float HalfSize = 90f;
 
-    /// <summary>Circular obstacles (XZ position, radius) that zombies are pushed out of.</summary>
-    public readonly List<(Vector2 Pos, float Radius)> Obstacles = new();
+    /// <summary>Footprints of everything zombies walk around (props, walls, furniture).</summary>
+    public readonly ObstacleMap Map = new();
+    public readonly List<Building> Buildings = new();
+    /// <summary>Set by Main: used to fade buildings that block the view and to swing the saloon doors.</summary>
+    public Node3D Player;
+    public Camera3D Camera;
 
     private DirectionalLight3D _sun;
     private Godot.Environment _env;
@@ -93,18 +97,18 @@ public partial class Arena : Node3D
         });
         AddChild(body);
 
-        Art.Add(this, new PlaneMesh { Size = new Vector2(HalfSize * 4, HalfSize * 4) }, Art.Mat(Art.Sand), Vector3.Zero, shadows: false);
+        Art.Add(this, new PlaneMesh { Size = new Vector2(HalfSize * 4, HalfSize * 4) }, Art.Tex("ground", new Color(1.15f, 0.92f, 0.7f), 0.22f), Vector3.Zero, shadows: false);
 
         // Darker dirt patches for visual variety
         for (int i = 0; i < 40; i++)
         {
             var pos = new Vector3(_rng.RandfRange(-HalfSize, HalfSize), 0.015f, _rng.RandfRange(-HalfSize, HalfSize));
             float s = _rng.RandfRange(3f, 9f);
-            Art.Add(this, Art.CylMesh(1f, 1f, 0.01f, 16), Art.Mat(Art.SandDark), pos, null, new Vector3(s, 1, s * _rng.RandfRange(0.5f, 1f)), false);
+            Art.Add(this, Art.CylMesh(1f, 1f, 0.01f, 16), Art.Tex("street", new Color(1.0f, 0.85f, 0.7f), 0.3f), pos, null, new Vector3(s, 1, s * _rng.RandfRange(0.5f, 1f)), false);
         }
 
         // Main street
-        Art.Add(this, Art.BoxMesh(new Vector3(8, 0.02f, 70)), Art.Mat(Art.SandDark.Darkened(0.1f)), new Vector3(0, 0.01f, 0), shadows: false);
+        Art.Add(this, Art.BoxMesh(new Vector3(9, 0.02f, 76)), Art.Tex("street", new Color(0.95f, 0.8f, 0.65f), 0.3f), new Vector3(0, 0.01f, 0), shadows: false);
     }
 
     private void BuildBorder()
@@ -124,14 +128,14 @@ public partial class Arena : Node3D
         }
         foreach (float y in new[] { 0.6f, 1.1f })
         {
-            Art.Box(this, new Vector3(h * 2, 0.1f, 0.08f), Art.WoodDark, new Vector3(0, y, -h));
-            Art.Box(this, new Vector3(h * 2, 0.1f, 0.08f), Art.WoodDark, new Vector3(0, y, h));
-            Art.Box(this, new Vector3(0.08f, 0.1f, h * 2), Art.WoodDark, new Vector3(-h, y, 0));
-            Art.Box(this, new Vector3(0.08f, 0.1f, h * 2), Art.WoodDark, new Vector3(h, y, 0));
+            Art.TexBox(this, new Vector3(h * 2, 0.1f, 0.08f), "darkwood", Colors.White, new Vector3(0, y, -h));
+            Art.TexBox(this, new Vector3(h * 2, 0.1f, 0.08f), "darkwood", Colors.White, new Vector3(0, y, h));
+            Art.TexBox(this, new Vector3(0.08f, 0.1f, h * 2), "darkwood", Colors.White, new Vector3(-h, y, 0));
+            Art.TexBox(this, new Vector3(0.08f, 0.1f, h * 2), "darkwood", Colors.White, new Vector3(h, y, 0));
         }
     }
 
-    private void FencePost(Vector3 p) => Art.Box(this, new Vector3(0.18f, 1.5f, 0.18f), Art.WoodDark, p + new Vector3(0, 0.75f, 0));
+    private void FencePost(Vector3 p) => Art.TexBox(this, new Vector3(0.18f, 1.5f, 0.18f), "darkwood", Colors.White, p + new Vector3(0, 0.75f, 0));
 
     private void AddWall(Vector3 pos, Vector3 size)
     {
@@ -146,57 +150,42 @@ public partial class Arena : Node3D
         var body = new StaticBody3D { CollisionLayer = 1, CollisionMask = 0, Position = pos, RotationDegrees = new Vector3(0, yawDeg, 0) };
         body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size }, Position = new Vector3(0, size.Y / 2, 0) });
         AddChild(body);
-        Obstacles.Add((new Vector2(pos.X, pos.Z), Mathf.Max(size.X, size.Z) * 0.5f));
+        Map.AddCircle(new Vector2(pos.X, pos.Z), Mathf.Max(size.X, size.Z) * 0.5f);
         return body;
     }
 
     private void BuildTown()
     {
-        // Two rows of storefronts along the main street
-        string[] signs = { "SALOON", "BANK", "GENERAL", "SHERIFF", "UNDERTAKER", "HOTEL" };
-        for (int i = 0; i < 3; i++)
+        // Main street runs along Z. Fronts face the street.
+        // (kind, sign, side: -1 = west / +1 = east, z, width, depth, height)
+        var lots = new (Building.Kind, string, int, float, float, float, float)[]
         {
-            float z = -22 + i * 22;
-            Building(new Vector3(-10, 0, z), 90, signs[i * 2]);
-            Building(new Vector3(10, 0, z), -90, signs[i * 2 + 1]);
+            (Building.Kind.GeneralStore, "GENERAL STORE", -1, -22f, 9f, 7f, 4.6f),
+            (Building.Kind.Saloon, "SALOON", -1, 0f, 12f, 10f, 5.6f),
+            (Building.Kind.Hotel, "HOTEL", -1, 22f, 9f, 7f, 4.6f),
+            (Building.Kind.Bank, "BANK", 1, -22f, 9f, 7f, 4.6f),
+            (Building.Kind.Sheriff, "SHERIFF", 1, 0f, 9f, 7f, 4.6f),
+            (Building.Kind.Undertaker, "UNDERTAKER", 1, 22f, 9f, 7f, 4.6f),
+        };
+        foreach (var (kind, sign, side, z, w, d, h) in lots)
+        {
+            var b = new Building { Name = sign.Replace(" ", ""), Position = new Vector3(side * (6.5f + d / 2f), 0, z), RotationDegrees = new Vector3(0, side < 0 ? 90 : -90, 0) };
+            b.Init(this, kind, sign, w, d, h);
+            AddChild(b);
+            Buildings.Add(b);
         }
         WaterTower(new Vector3(18, 0, -34));
-        // Hitching rails and barrels
-        for (int i = 0; i < 6; i++)
-        {
-            Barrel(new Vector3(i % 2 == 0 ? -5.5f : 5.5f, 0, -28 + i * 11));
-        }
+        // Barrels along the boardwalks (kept clear of the doors)
+        foreach (var (x, z) in new[] { (-5.6f, -27f), (-5.6f, -17f), (-5.6f, 8f), (5.6f, -6f), (5.6f, 16f), (5.6f, 27f) })
+            Barrel(new Vector3(x, 0, z));
     }
 
-    private void Building(Vector3 pos, float yaw, string sign)
+    public override void _Process(double delta)
     {
-        var size = new Vector3(9, 5, 7);
-        var b = Solid(pos, size, yaw);
-        Art.Box(b, size, Art.Wood, new Vector3(0, size.Y / 2, 0));
-        // False front
-        Art.Box(b, new Vector3(9.4f, 2.2f, 0.3f), Art.WoodDark, new Vector3(0, size.Y + 1.0f, size.Z / 2));
-        // Roof
-        Art.Box(b, new Vector3(9.4f, 0.3f, 7.4f), Art.WoodDark, new Vector3(0, size.Y + 0.15f, 0));
-        // Porch roof + posts
-        Art.Box(b, new Vector3(9f, 0.15f, 2.2f), Art.WoodDark, new Vector3(0, 3.2f, size.Z / 2 + 1.1f));
-        Art.Box(b, new Vector3(0.2f, 3.2f, 0.2f), Art.WoodDark, new Vector3(-4.3f, 1.6f, size.Z / 2 + 2.1f));
-        Art.Box(b, new Vector3(0.2f, 3.2f, 0.2f), Art.WoodDark, new Vector3(4.3f, 1.6f, size.Z / 2 + 2.1f));
-        // Door + windows with warm lamplight
-        Art.Box(b, new Vector3(1.4f, 2.4f, 0.1f), Art.Black, new Vector3(0, 1.2f, size.Z / 2 + 0.05f));
-        Art.Add(b, Art.BoxMesh(new Vector3(1.4f, 1.0f, 0.1f)), Art.Mat(new Color(1f, 0.65f, 0.3f), true, 1.5f), new Vector3(-2.8f, 2.0f, size.Z / 2 + 0.05f), shadows: false);
-        Art.Add(b, Art.BoxMesh(new Vector3(1.4f, 1.0f, 0.1f)), Art.Mat(new Color(1f, 0.65f, 0.3f), true, 1.5f), new Vector3(2.8f, 2.0f, size.Z / 2 + 0.05f), shadows: false);
-        b.AddChild(new OmniLight3D { Position = new Vector3(0, 2.5f, size.Z / 2 + 1.5f), LightColor = new Color(1f, 0.6f, 0.3f), LightEnergy = 1.2f, OmniRange = 7f });
-
-        b.AddChild(new Label3D
-        {
-            Text = sign,
-            FontSize = 96,
-            OutlineSize = 12,
-            Modulate = new Color(0.95f, 0.85f, 0.6f),
-            OutlineModulate = Art.Black,
-            Position = new Vector3(0, size.Y + 1.0f, size.Z / 2 + 0.2f),
-            PixelSize = 0.01f,
-        });
+        if (Player == null || Camera == null) return;
+        var cam = Camera.GlobalPosition;
+        var chest = Player.GlobalPosition + new Vector3(0, 1.2f, 0);
+        foreach (var b in Buildings) b.UpdateView(cam, chest, (float)delta);
     }
 
     private void WaterTower(Vector3 pos)
@@ -204,14 +193,16 @@ public partial class Arena : Node3D
         var t = Solid(pos, new Vector3(4, 9, 4));
         foreach (var (x, z) in new[] { (-1.6f, -1.6f), (1.6f, -1.6f), (-1.6f, 1.6f), (1.6f, 1.6f) })
             Art.Box(t, new Vector3(0.3f, 7, 0.3f), Art.WoodDark, new Vector3(x, 3.5f, z));
-        Art.Cyl(t, 2.4f, 2.4f, 3.5f, Art.Wood, new Vector3(0, 8.7f, 0));
-        Art.Cyl(t, 0.2f, 2.7f, 1.4f, Art.WoodDark, new Vector3(0, 11.1f, 0));
+        Art.Add(t, Art.CylMesh(2.4f, 2.4f, 3.5f, 20), Art.Tex("siding", Colors.White, 0.5f), new Vector3(0, 8.7f, 0));
+        Art.Add(t, Art.CylMesh(0.2f, 2.7f, 1.4f, 20), Art.Tex("tin", new Color(0.7f, 0.65f, 0.6f), 0.5f), new Vector3(0, 11.1f, 0));
     }
 
     private void Barrel(Vector3 pos)
     {
         var b = Solid(pos, new Vector3(1, 1.2f, 1));
-        Art.Cyl(b, 0.45f, 0.45f, 1.2f, Art.Wood, new Vector3(0, 0.6f, 0));
+        Art.Add(b, Art.CylMesh(0.45f, 0.45f, 1.2f, 14), Art.Tex("darkwood", new Color(1f, 0.85f, 0.7f), 1f), new Vector3(0, 0.6f, 0));
+        foreach (float y in new[] { 0.2f, 1.0f })
+            Art.Add(b, Art.CylMesh(0.47f, 0.47f, 0.06f, 14), Art.Tex("metal", new Color(0.4f, 0.4f, 0.42f), 1f), new Vector3(0, y, 0));
     }
 
     private readonly List<Vector3> _graveyards = new();
@@ -228,15 +219,15 @@ public partial class Arena : Node3D
             var grave = new StaticBody3D { CollisionLayer = 1, CollisionMask = 0, Position = p, RotationDegrees = new Vector3(_rng.RandfRange(-8, 8), _rng.RandfRange(-15, 15), _rng.RandfRange(-8, 8)) };
             grave.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.9f, 1.4f, 0.3f) }, Position = new Vector3(0, 0.7f, 0) });
             AddChild(grave);
-            Obstacles.Add((new Vector2(p.X, p.Z), 0.5f));
+            Map.AddCircle(new Vector2(p.X, p.Z), 0.5f);
             if (_rng.Randf() < 0.5f)
             {
-                Art.Box(grave, new Vector3(0.9f, 1.2f, 0.25f), Art.Stone, new Vector3(0, 0.6f, 0));
+                Art.TexBox(grave, new Vector3(0.9f, 1.2f, 0.25f), "stone", new Color(0.8f, 0.8f, 0.8f), new Vector3(0, 0.6f, 0), scale: 1.2f);
             }
             else
             {
-                Art.Box(grave, new Vector3(0.15f, 1.4f, 0.15f), Art.WoodDark, new Vector3(0, 0.7f, 0));
-                Art.Box(grave, new Vector3(0.8f, 0.15f, 0.15f), Art.WoodDark, new Vector3(0, 1.05f, 0));
+                Art.TexBox(grave, new Vector3(0.15f, 1.4f, 0.15f), "darkwood", Colors.White, new Vector3(0, 0.7f, 0));
+                Art.TexBox(grave, new Vector3(0.8f, 0.15f, 0.15f), "darkwood", Colors.White, new Vector3(0, 1.05f, 0));
             }
             // Disturbed dirt mound
             Art.Add(this, Art.SphereMesh(1f, 10), Art.Mat(Art.SandDark.Darkened(0.25f)), p + new Vector3(0, 0, 1.0f), null, new Vector3(0.6f, 0.15f, 1.0f));
@@ -264,12 +255,7 @@ public partial class Arena : Node3D
         }
     }
 
-    public bool IsClear(Vector2 p, float radius)
-    {
-        foreach (var (pos, r) in Obstacles)
-            if (pos.DistanceTo(p) < r + radius) return false;
-        return true;
-    }
+    public bool IsClear(Vector2 p, float radius) => Map.IsClear(p, radius);
 
     private void Saguaro(Vector3 pos)
     {
@@ -297,8 +283,8 @@ public partial class Arena : Node3D
     {
         float s = _rng.RandfRange(1.2f, 3f);
         var r = Solid(pos, new Vector3(s * 1.6f, s * 0.8f, s * 1.6f), _rng.RandfRange(0, 360));
-        Art.Add(r, Art.SphereMesh(1f, 8), Art.Mat(Art.Rock), new Vector3(0, s * 0.3f, 0), null, new Vector3(s, s * 0.6f, s * 0.8f));
-        Art.Add(r, Art.SphereMesh(1f, 8), Art.Mat(Art.Rock.Darkened(0.15f)), new Vector3(s * 0.6f, s * 0.2f, s * 0.3f), null, new Vector3(s * 0.6f, s * 0.45f, s * 0.6f));
+        Art.Add(r, Art.SphereMesh(1f, 10), Art.Tex("rock", new Color(1f, 0.85f, 0.7f), 0.5f), new Vector3(0, s * 0.3f, 0), null, new Vector3(s, s * 0.6f, s * 0.8f));
+        Art.Add(r, Art.SphereMesh(1f, 10), Art.Tex("rock", new Color(0.85f, 0.72f, 0.6f), 0.5f), new Vector3(s * 0.6f, s * 0.2f, s * 0.3f), null, new Vector3(s * 0.6f, s * 0.45f, s * 0.6f));
     }
 
     private void DeadTree(Vector3 pos)
@@ -309,20 +295,10 @@ public partial class Arena : Node3D
         Art.Cyl(t, 0.05f, 0.1f, 1.3f, Art.WoodDark, new Vector3(-0.4f, 3.0f, 0.2f), new Vector3(20, 0, 40));
     }
 
-    /// <summary>Push a point (zombie) out of any obstacle it overlaps.</summary>
+    /// <summary>Push a point (zombie) out of any obstacle it overlaps, and keep it inside the fence.</summary>
     public Vector3 ResolveObstacles(Vector3 p, float radius)
     {
-        var flat = new Vector2(p.X, p.Z);
-        foreach (var (pos, r) in Obstacles)
-        {
-            var d = flat - pos;
-            float min = r + radius;
-            float lenSq = d.LengthSquared();
-            if (lenSq < min * min && lenSq > 0.0001f)
-            {
-                flat = pos + d / Mathf.Sqrt(lenSq) * min;
-            }
-        }
+        var flat = Map.Resolve(new Vector2(p.X, p.Z), radius);
         float lim = HalfSize - 1f;
         return new Vector3(Mathf.Clamp(flat.X, -lim, lim), p.Y, Mathf.Clamp(flat.Y, -lim, lim));
     }

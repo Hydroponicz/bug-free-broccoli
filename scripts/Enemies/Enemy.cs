@@ -25,6 +25,10 @@ public partial class Enemy : Node3D
     private float _phase;
     private float _hitPunch;
     private Label3D _xrayLabel;
+    private Vector3 _moveDir;     // smoothed walking direction
+    private Vector3 _pathDir;     // latest pathfinding answer
+    private bool _pathDirect = true;
+    private float _pathTimer;
     private float _xrayLabelTimer;
     private const float RiseTime = 0.7f;
 
@@ -69,7 +73,7 @@ public partial class Enemy : Node3D
         if (_xrayLabel != null) _xrayLabel.Text = $"{Def.Name}\n{Mathf.CeilToInt(Mathf.Max(Hp, 0))}/{Mathf.CeilToInt(MaxHp)}";
     }
 
-    public void Tick(float dt, Player player, Arena arena)
+    public void Tick(float dt, Player player, Arena arena, FlowField flow)
     {
         if (IsDead) return;
         _phase += dt * (Speed * 2.2f);
@@ -89,7 +93,24 @@ public partial class Enemy : Node3D
         float dist = toPlayer.Length();
         Vector3 dir = dist > 0.001f ? toPlayer / dist : Vector3.Zero;
 
-        var pos = GlobalPosition + (dir * Speed + Push) * dt;
+        // Pathfinding: walk straight at the player when nothing's in the way, otherwise follow the
+        // flow field around buildings / through doors. Re-checked a few times a second per zombie.
+        _pathTimer -= dt;
+        if (_pathTimer <= 0f)
+        {
+            _pathTimer = 0.15f + GD.Randf() * 0.1f;
+            _pathDirect = flow == null || !flow.Enabled || dist < 2.5f || flow.LineClear(GlobalPosition, player.GlobalPosition);
+            if (!_pathDirect)
+            {
+                _pathDir = flow.Direction(GlobalPosition);
+                if (_pathDir == Vector3.Zero) _pathDirect = true;
+            }
+        }
+        var want = _pathDirect || dist < 2.5f ? dir : _pathDir;
+        _moveDir = _moveDir.Lerp(want, 1f - Mathf.Exp(-10f * dt));
+        if (_moveDir.LengthSquared() > 0.0001f) _moveDir = _moveDir.Normalized();
+
+        var pos = GlobalPosition + (_moveDir * Speed + Push) * dt;
         Push = Push.Lerp(Vector3.Zero, 1f - Mathf.Exp(-6f * dt));
 
         // Solid against the player: split the overlap between moving this zombie back and
@@ -115,9 +136,10 @@ public partial class Enemy : Node3D
         GlobalPosition = pos;
         dist = new Vector2(pos.X - pp.X, pos.Z - pp.Z).Length();
 
-        if (dir != Vector3.Zero)
+        var face = _moveDir.LengthSquared() > 0.01f ? _moveDir : dir;
+        if (face != Vector3.Zero)
         {
-            float yaw = Mathf.Atan2(dir.X, dir.Z);
+            float yaw = Mathf.Atan2(face.X, face.Z);
             Rotation = new Vector3(0, Mathf.LerpAngle(Rotation.Y, yaw, 1f - Mathf.Exp(-8f * dt)), 0);
         }
 

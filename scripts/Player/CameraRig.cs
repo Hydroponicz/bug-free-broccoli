@@ -20,7 +20,7 @@ public partial class CameraRig : Node3D
         _arm = new SpringArm3D
         {
             SpringLength = 9f,
-            CollisionMask = 1,
+            CollisionMask = Layers.World, // not Buildings: walls fade instead of yanking the camera in
             Margin = 0.3f,
             Shape = new SphereShape3D { Radius = 0.3f },
         };

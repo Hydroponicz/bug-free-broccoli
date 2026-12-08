@@ -91,6 +91,8 @@ public partial class Main : Node3D
         _rig = new CameraRig { Name = "CameraRig", Target = _player };
         _world.AddChild(_rig);
         _player.Rig = _rig;
+        _arena.Player = _player;
+        _arena.Camera = _rig.Camera;
         _rig.SnapToTarget();
 
         _enemies = new EnemyManager { Name = "Enemies", Player = _player, Arena = _arena };

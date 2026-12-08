@@ -5,7 +5,7 @@ namespace GravedustGulch;
 /// <summary>Raycasts against level geometry (physics layer 1: ground, buildings, props, walls).</summary>
 public static class WorldRay
 {
-    public const uint WorldMask = 1;
+    public const uint WorldMask = Layers.Solid;
 
     public static bool Cast(Node3D context, Vector3 from, Vector3 to, out Vector3 hitPoint, out Vector3 hitNormal)
     {

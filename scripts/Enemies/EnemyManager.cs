@@ -15,6 +15,9 @@ public partial class EnemyManager : Node3D
     public readonly List<Enemy> Enemies = new();
     public Player Player;
     public Arena Arena;
+    /// <summary>Shared pathfinding toward the player (see FlowField).</summary>
+    public FlowField Flow { get; private set; }
+    private float _flowTimer;
     public event Action<Enemy> EnemyKilled;
 
     private readonly Dictionary<long, List<Enemy>> _grid = new();
@@ -59,10 +62,22 @@ public partial class EnemyManager : Node3D
         return copy.Length;
     }
 
+    public override void _Ready()
+    {
+        if (Arena != null) Flow = new FlowField(Arena.Map, Arena.HalfSize);
+    }
+
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;
         if (Player == null) return;
+
+        _flowTimer -= dt;
+        if (Flow != null && _flowTimer <= 0f)
+        {
+            _flowTimer = 0.25f;
+            Flow.Update(Player.GlobalPosition);
+        }
 
         RebuildGrid();
         ApplySeparation(dt);
@@ -71,7 +86,7 @@ public partial class EnemyManager : Node3D
         {
             var e = Enemies[i];
             if (!IsInstanceValid(e) || e.IsDead) { Enemies.RemoveAt(i); continue; }
-            e.Tick(dt, Player, Arena);
+            e.Tick(dt, Player, Arena, Flow);
         }
     }
 

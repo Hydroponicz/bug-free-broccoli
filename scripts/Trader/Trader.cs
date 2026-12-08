@@ -38,7 +38,7 @@ public partial class Trader : Node3D
     private Node3D _horses;
     private StaticBody3D _body;
     private float _anim, _dustTimer;
-    private readonly List<(Vector2, float)> _obstacles = new();
+    private readonly List<ObstacleMap.Obstacle> _obstacles = new();
 
     public void Setup(Arena arena, Vector3 from, Vector3 park, Vector3 exit, int visit)
     {
@@ -149,20 +149,19 @@ public partial class Trader : Node3D
             foreach (var child in _body.GetChildren())
                 if (child is CollisionShape3D cs) cs.Disabled = !solid;
 
-        foreach (var o in _obstacles) _arena?.Obstacles.Remove(o);
+        foreach (var o in _obstacles) _arena?.Map.Remove(o);
         _obstacles.Clear();
         if (!solid || _arena == null) return;
         var fwd = new Vector3(Mathf.Sin(Rotation.Y), 0, Mathf.Cos(Rotation.Y));
         var center = GlobalPosition - fwd * 0.3f;
         var horses = GlobalPosition + fwd * 3.3f;
-        _obstacles.Add((new Vector2(center.X, center.Z), 2.4f));
-        _obstacles.Add((new Vector2(horses.X, horses.Z), 1.4f));
-        _arena.Obstacles.AddRange(_obstacles);
+        _obstacles.Add(_arena.Map.AddCircle(new Vector2(center.X, center.Z), 2.4f));
+        _obstacles.Add(_arena.Map.AddCircle(new Vector2(horses.X, horses.Z), 1.4f));
     }
 
     public override void _ExitTree()
     {
-        foreach (var o in _obstacles) _arena?.Obstacles.Remove(o);
+        foreach (var o in _obstacles) _arena?.Map.Remove(o);
         _obstacles.Clear();
     }
 
