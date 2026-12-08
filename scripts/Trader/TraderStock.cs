@@ -8,6 +8,10 @@ namespace GravedustGulch;
 /// <summary>
 /// Doc Pettigrew's catalogue. Add new wares to Catalogue (give them a short lowercase Id so the
 /// debug console can find them). Stock is rolled per visit; later visits are pricier but better.
+///
+/// Anti-abuse: every purchase of a tonic makes it <see cref="RepeatMarkup"/> pricier for the rest of
+/// the run, each tonic can only be bought MaxPerVisit times per visit (rerolls won't bring it back
+/// after that), and rerolls are capped at <see cref="MaxRerolls"/> per visit and double in price.
 /// </summary>
 public static class TraderStock
 {
@@ -15,7 +19,11 @@ public static class TraderStock
     public const string ShopName = "Doc Pettigrew's Miracle Tonics";
 
     public record Ware(string Id, string Name, string Description, int BasePrice, int MinVisit,
-        Func<Player, bool> Available, Func<ShopContext, Weapon, string> Apply, bool NeedsWeaponChoice = false);
+        Func<Player, bool> Available, Func<ShopContext, Weapon, string> Apply, bool NeedsWeaponChoice = false, int MaxPerVisit = 2);
+
+    /// <summary>Each earlier purchase of the same tonic this run adds this much to its price (0.6 = +60%).</summary>
+    public const float RepeatMarkup = 0.6f;
+    public const int MaxRerolls = 2;
 
     public static readonly Ware[] Catalogue =
     {
@@ -25,12 +33,13 @@ public static class TraderStock
 
         new("vigor", "Elixir of Vigor", "+25 max health, permanently.", 20, 1,
             _ => true,
-            (c, _) => { c.Player.AddMaxHealth(25); return "Your chest swells with vigor. +25 max health."; }),
+            (c, _) => { c.Player.AddMaxHealth(25); return "Your chest swells with vigor. +25 max health."; },
+            MaxPerVisit: 1),
 
         new("gunsmith", "Gunsmith's Tonic", "+1 level to a weapon of your choice.", 25, 1,
             p => p.Weapons.Any(w => !w.IsMaxed),
             (c, w) => { w.LevelUp(); return $"Your {w.DisplayName} gleams. Now level {w.Level}."; },
-            NeedsWeaponChoice: true),
+            NeedsWeaponChoice: true, MaxPerVisit: 1),
 
         new("dynamitecrate", "Crate of Dynamite", "Blows up every zombie around you. Big boom.", 15, 1,
             _ => true,
@@ -40,9 +49,10 @@ public static class TraderStock
             _ => true,
             Mystery),
 
-        new("rabbitfoot", "Lucky Rabbit's Foot", "A free level-up.", 30, 2,
+        new("rabbitfoot", "Lucky Rabbit's Foot", "A free level-up. Only one per visit.", 35, 2,
             _ => true,
-            (c, _) => { c.Player.PendingLevelUps++; return "Lady luck smiles on you. Level up when you leave the shop!"; }),
+            (c, _) => { c.Player.PendingLevelUps++; return "Lady luck smiles on you. Level up when you leave the shop!"; },
+            MaxPerVisit: 1),
     };
 
     public static Ware Find(string id) =>
@@ -50,30 +60,52 @@ public static class TraderStock
 
     public static float PriceMult(int visit) => 1f + 0.35f * (visit - 1);
 
-    public static ShopItem MakeItem(Ware w, int visit) => new()
+    /// <summary>Price on this visit, after Doc's markup for everything you've already bought of it.</summary>
+    public static int PriceFor(Ware w, int visit, TraderLedger ledger) =>
+        Mathf.RoundToInt(w.BasePrice * PriceMult(visit) * (1f + RepeatMarkup * (ledger?.BoughtThisRun(w.Id) ?? 0)));
+
+    /// <summary>False once this tonic has hit its per-visit limit.</summary>
+    public static bool CanStillBuy(Ware w, TraderLedger ledger) => ledger == null || ledger.BoughtThisVisit(w.Id) < w.MaxPerVisit;
+
+    public static ShopItem MakeItem(Ware w, int visit, TraderLedger ledger = null) => new()
     {
         Id = w.Id,
         Name = w.Name,
         Description = w.Description,
-        Price = Mathf.RoundToInt(w.BasePrice * PriceMult(visit)),
+        Price = PriceFor(w, visit, ledger),
         NeedsWeaponChoice = w.NeedsWeaponChoice,
         Apply = w.Apply,
     };
 
     /// <summary>Roll this visit's shelf: 3 items on the first visit, 4 after.</summary>
-    public static List<ShopItem> Roll(int visit, Player player, RandomNumberGenerator rng)
+    public static List<ShopItem> Roll(int visit, Player player, RandomNumberGenerator rng, TraderLedger ledger = null)
     {
-        var pool = Catalogue.Where(w => w.MinVisit <= visit && w.Available(player)).ToList();
+        var pool = Catalogue.Where(w => w.MinVisit <= visit && w.Available(player) && CanStillBuy(w, ledger)).ToList();
         for (int i = pool.Count - 1; i > 0; i--)
         {
             int j = rng.RandiRange(0, i);
             (pool[i], pool[j]) = (pool[j], pool[i]);
         }
         int count = visit <= 1 ? 3 : 4;
-        return pool.Take(count).Select(w => MakeItem(w, visit)).ToList();
+        return pool.Take(count).Select(w => MakeItem(w, visit, ledger)).ToList();
     }
 
-    public static int RerollPrice(int rerollsThisVisit) => 5 + 5 * rerollsThisVisit;
+    /// <summary>$10, then $20. After MaxRerolls Doc's shelf is what it is.</summary>
+    public static int RerollPrice(int rerollsThisVisit) => 10 << rerollsThisVisit;
+
+    /// <summary>Record a purchase and re-price anything else on the shelf that just got dearer.</summary>
+    public static void RecordPurchase(Trader trader, ShopItem item)
+    {
+        trader.Ledger?.Record(item.Id);
+        var ware = Find(item.Id);
+        if (ware == null) return;
+        foreach (var other in trader.Stock)
+            if (!other.Sold && other.Id == item.Id)
+            {
+                other.Price = PriceFor(ware, trader.Visit, trader.Ledger);
+                if (!CanStillBuy(ware, trader.Ledger)) other.Sold = true; // limit reached: Doc takes it off the shelf
+            }
+    }
 
     private static int Detonate(ShopContext c)
     {

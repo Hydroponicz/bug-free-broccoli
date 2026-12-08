@@ -238,7 +238,8 @@ public partial class AlmanacMenu : Control
         // Trader wares (TraderStock.Catalogue)
         foreach (var w in TraderStock.Catalogue)
         {
-            string body = $"{w.Description}\n\n{Gold("Price")}: from ${w.BasePrice} (rises each visit)\n" +
+            string body = $"{w.Description}\n\n{Gold("Price")}: from ${w.BasePrice} (rises each visit, and +{TraderStock.RepeatMarkup * 100:0}% every time you buy it)\n" +
+                          $"{Gold("Limit")}: {w.MaxPerVisit} per visit\n" +
                           $"{Gold("Sold from")}: visit {w.MinVisit}\n" +
                           (w.NeedsWeaponChoice ? "You pick which weapon it's used on.\n" : "") +
                           "\n" + Dim($"Sold by Doc Pettigrew from his barred stagecoach at 3, 6 and 9 minutes. Console key: {Cmd(w.Id)}");

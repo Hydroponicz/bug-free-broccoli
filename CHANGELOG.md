@@ -29,7 +29,12 @@
   for Effects, Menus and Night ambience.
 - **Ragdolls fixed:** corpses get a collision box fitted to their model and slump or roll onto their side instead of
   spinning through the air (coyotes especially).
-- **Debug:** `sound`, `ambience`, `healthbars`, `corpses`, `drop`, `quickdraw`, `almanac`, `options`, `paths`, `goto`, `textures`; corpse/health-bar
+- **Doc's prices fight back:** every tonic gets 60% pricier each time you buy it (for the whole run). Lucky Rabbit's
+  Foot, Gunsmith's Tonic and Elixir of Vigor are one per visit, the rest two per visit, and rerolls can't bring them back.
+  Rerolls are limited to 2 per visit and cost $10 then $20.
+- **Peacemaker toned down:** 7 damage (+2.5 per level, was 10 +4), fires every 1.0 s (0.85 s from level 4), pierces
+  at most 2, range 20 m.
+- **Debug:** `trader resetprices`, purchases and rerolls in `trader status`, `sound`, `ambience`, `healthbars`, `corpses`, `drop`, `quickdraw`, `almanac`, `options`, `paths`, `goto`, `textures`; corpse/health-bar
   info in F3; new quick actions.
 - **Debug:** `xray` (see zombies through walls, colour-coded, optional HP labels), `money`, `trader`, `shop`,
   `restock`, `list wares`, new quick actions, trader and money info in the F3 overlay.

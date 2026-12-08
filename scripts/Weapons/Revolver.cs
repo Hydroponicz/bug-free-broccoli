@@ -16,12 +16,13 @@ public partial class Revolver : Weapon
 
     public override string DisplayName => "Peacemaker";
     public override string Description => "Fires at the nearest zombie.";
-    protected override float BaseCooldown => Level >= 4 ? 0.75f : 0.95f;
+    // Balance (toned down from 10 + 4/level, pierce 3, 0.75 s): a starter gun should need help from the rest of the kit.
+    protected override float BaseCooldown => Level >= 4 ? 0.85f : 1.0f;
 
-    private float Damage => 10f + 4f * (Level - 1);
+    private float Damage => 7f + 2.5f * (Level - 1);
     private int Shots => 1 + (Level >= 2 ? 1 : 0) + (Level >= 5 ? 1 : 0) + Player.Stats.ProjectileBonus;
-    private int Pierce => (Level >= 3 ? 1 : 0) + (Level >= 6 ? 2 : 0);
-    private const float Range = 24f;
+    private int Pierce => (Level >= 3 ? 1 : 0) + (Level >= 6 ? 1 : 0);
+    private const float Range = 20f;
     private const float TimeBetweenShots = 0.09f;
 
     // Animation timings at the base fire rate; all scale with SpeedScale.
@@ -50,12 +51,12 @@ public partial class Revolver : Weapon
 
     public override string NextLevelText() => (Level + 1) switch
     {
-        2 => "+1 bullet, +4 damage",
-        3 => "Bullets pierce 1 zombie, +4 damage",
-        4 => "Faster fan-the-hammer, +4 damage",
-        5 => "+1 bullet, +4 damage",
-        6 => "Bullets pierce 3, +4 damage",
-        _ => "+4 damage",
+        2 => "+1 bullet, +2.5 damage",
+        3 => "Bullets pierce 1 zombie, +2.5 damage",
+        4 => "Faster fan-the-hammer, +2.5 damage",
+        5 => "+1 bullet, +2.5 damage",
+        6 => "Bullets pierce 2, +2.5 damage",
+        _ => "+2.5 damage",
     };
 
     /// <summary>The revolver's geometry (also used by the Almanac preview). Barrel points down -Z.</summary>
@@ -89,7 +90,7 @@ public partial class Revolver : Weapon
     }
 
     /// <summary>1 at the base fire rate, faster with fire-rate upgrades (up to 4x).</summary>
-    private float SpeedScale => Mathf.Clamp(0.95f / (BaseCooldown * Player.Stats.CooldownMult), 1f, 4f);
+    private float SpeedScale => Mathf.Clamp(1.0f / (BaseCooldown * Player.Stats.CooldownMult), 1f, 4f);
 
     protected override bool Fire()
     {

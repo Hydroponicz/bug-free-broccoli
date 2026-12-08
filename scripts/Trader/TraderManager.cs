@@ -42,6 +42,9 @@ public partial class TraderManager : Node
     }
 
     /// <summary>Send the wagon now. immediate = appear already parked (debug).</summary>
+    /// <summary>Everything bought from Doc this run (drives price markups and per-visit limits).</summary>
+    public readonly TraderLedger Ledger = new();
+
     public Trader SpawnTrader(bool immediate = false)
     {
         if (Current != null && IsInstanceValid(Current)) Current.QueueFree();
@@ -50,7 +53,9 @@ public partial class TraderManager : Node
         FindRoute(out var from, out var park, out var exit);
         var trader = new Trader { Name = "Trader" };
         trader.Setup(Arena, from, park, exit, VisitsSoFar);
-        trader.Stock = TraderStock.Roll(VisitsSoFar, Player, _rng);
+        Ledger.StartVisit();
+        trader.Ledger = Ledger;
+        trader.Stock = TraderStock.Roll(VisitsSoFar, Player, _rng, Ledger);
         trader.Announce += msg => Announce?.Invoke(msg);
         trader.Departed += () => { if (Current == trader) Current = null; };
         World.AddChild(trader);

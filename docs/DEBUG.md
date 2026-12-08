@@ -66,9 +66,10 @@ command, and it's printed in the console when you click it, so you pick up the c
 | `trader now` | Doc's wagon drives in now |
 | `trader here` | Doc appears already parked next to you |
 | `trader leave` | Send him off |
-| `trader` / `trader status` | Where he is, how long he stays, his stock, and the visit schedule |
+| `trader` / `trader status` | Where he is, how long he stays, his stock, the visit schedule, rerolls used, and everything bought this run |
+| `trader resetprices` | Forget this run's purchases: prices, per-visit limits and rerolls go back to normal |
 | `shop` | Open Doc's shop instantly from anywhere (brings him in if needed) |
-| `restock [item]` | Free re-roll of his stock, or put a specific item on the shelf (`restock rabbitfoot`) |
+| `restock [item]` | Free re-roll of his stock (also refills rerolls), or put a specific item on the shelf, ignoring the one-per-visit limit (`restock rabbitfoot`) |
 
 ### Run & world
 | Command | What it does |

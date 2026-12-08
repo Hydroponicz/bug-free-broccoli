@@ -328,9 +328,9 @@ public static class DebugCommands
         });
         c.Add(new DebugCommand
         {
-            Name = "trader", Category = "Trader & Money", Usage = "[now|here|leave|status]",
-            Description = "'now' = wagon drives in, 'here' = appears parked next to you, 'leave' = sends it off, 'status' = info.",
-            Suggest = i => i == 0 ? new[] { "now", "here", "leave", "status" } : null,
+            Name = "trader", Category = "Trader & Money", Usage = "[now|here|leave|status|resetprices]",
+            Description = "'now' = wagon drives in, 'here' = appears parked next to you, 'leave' = sends it off, 'status' = info incl. purchases and markups, 'resetprices' = forget everything bought this run.",
+            Suggest = i => i == 0 ? new[] { "now", "here", "leave", "status", "resetprices" } : null,
             Run = a =>
             {
                 var t = m.Traders.Current;
@@ -338,6 +338,10 @@ public static class DebugCommands
                 {
                     case "now": m.Traders.SpawnTrader(); return Ok("Doc's wagon is on its way.");
                     case "here": m.Traders.SpawnTrader(immediate: true); return Ok("Doc is parked nearby. Walk up and press E (or use 'shop').");
+                    case "resetprices":
+                        m.Traders.Ledger.Reset();
+                        if (t != null) t.Rerolls = 0;
+                        return Ok("Doc forgets everything you bought: base prices, limits and rerolls reset (new rolls use them).");
                     case "leave":
                         if (t == null) return Err("No trader on the map.");
                         m.Traders.SendAway(); return Ok("Doc rides off.");
@@ -345,10 +349,13 @@ public static class DebugCommands
                         var next = m.Traders.NextVisitTime;
                         string schedule = $"Visits at {string.Join(", ", TraderManager.VisitTimes.Select(s => $"{(int)s / 60}:{(int)s % 60:00}"))}. " +
                                           (next.HasValue ? $"Next at {(int)next.Value / 60}:{(int)next.Value % 60:00}." : "No more visits this run.");
-                        if (t == null) return Ok("No trader on the map. ") + schedule;
+                        var ledger = m.Traders.Ledger;
+                        string bought = ledger.TotalThisRun == 0 ? "  Bought this run: nothing" :
+                            "  Bought this run: " + string.Join(", ", ledger.RunCounts.Select(kv => $"{kv.Key} x{kv.Value}"));
+                        if (t == null) return Ok("No trader on the map. ") + schedule + "\n" + bought;
                         var stock = string.Join("\n", t.Stock.Select(s => $"    {s.Name} - ${s.Price}{(s.Sold ? " (SOLD)" : "")}"));
                         return Ok($"Visit {t.Visit}, {t.State}, leaves in {Mathf.CeilToInt(t.TimeLeft)}s, at ({t.GlobalPosition.X:0}, {t.GlobalPosition.Z:0}). ") +
-                               schedule + "\n  Stock:\n" + stock;
+                               schedule + $"\n  Rerolls used {t.Rerolls}/{TraderStock.MaxRerolls}\n" + bought + "\n  Stock:\n" + stock;
                 }
             },
         });
@@ -374,10 +381,10 @@ public static class DebugCommands
             {
                 var t = m.Traders.Current;
                 if (t == null) return Err("No trader on the map. Try 'trader here'.");
-                if (a.Length == 0) { t.Stock = TraderStock.Roll(t.Visit, m.Player, new RandomNumberGenerator()); return Ok("Stock re-rolled."); }
+                if (a.Length == 0) { t.Stock = TraderStock.Roll(t.Visit, m.Player, new RandomNumberGenerator(), t.Ledger); t.Rerolls = 0; return Ok("Stock re-rolled (and rerolls refilled)."); }
                 var ware = TraderStock.Find(a[0]);
                 if (ware == null) return Err("Unknown item. Try 'list wares'.");
-                t.Stock.Add(TraderStock.MakeItem(ware, t.Visit));
+                t.Stock.Add(TraderStock.MakeItem(ware, t.Visit, t.Ledger)); // debug: ignores the per-visit limit
                 return Ok($"Added {ware.Name} to the shelf.");
             },
         });

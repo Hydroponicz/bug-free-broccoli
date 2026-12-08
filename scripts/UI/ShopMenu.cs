@@ -93,10 +93,13 @@ public partial class ShopMenu : Control
         {
             var item = _trader.Stock[i];
             bool afford = _ctx.Player.Money >= item.Price;
-            string status = item.Sold ? "SOLD" : $"${item.Price}";
+            var ware = TraderStock.Find(item.Id);
+            int before = _trader.Ledger?.BoughtThisRun(item.Id) ?? 0;
+            string status = item.Sold ? "SOLD" : $"${item.Price}" + (before > 0 ? $"  (bought {before}x - Doc's raised the price)" : "");
+            string limit = ware != null && ware.MaxPerVisit == 1 ? "  [one per visit]" : "";
             var b = new Button
             {
-                Text = $"{i + 1}.  {item.Name}   -   {status}\n{item.Description}",
+                Text = $"{i + 1}.  {item.Name}   -   {status}\n{item.Description}{limit}",
                 CustomMinimumSize = new Vector2(600, 72),
                 Alignment = HorizontalAlignment.Left,
                 Disabled = item.Sold || !afford,
@@ -107,9 +110,10 @@ public partial class ShopMenu : Control
             _items.AddChild(b);
         }
 
+        int rerollsLeft = TraderStock.MaxRerolls - _trader.Rerolls;
         int rerollPrice = TraderStock.RerollPrice(_trader.Rerolls);
-        _reroll.Text = $"Reroll stock  (R)  -  ${rerollPrice}";
-        _reroll.Disabled = _ctx.Player.Money < rerollPrice;
+        _reroll.Text = rerollsLeft > 0 ? $"Reroll stock  (R)  -  ${rerollPrice}   ({rerollsLeft} left)" : "No more rerolls this visit";
+        _reroll.Disabled = rerollsLeft <= 0 || _ctx.Player.Money < rerollPrice;
 
         bool choosing = _pendingWeaponItem != null;
         _weaponPrompt.Visible = choosing;
@@ -145,8 +149,15 @@ public partial class ShopMenu : Control
             _weaponChoice.GetChildren().OfType<Button>().FirstOrDefault()?.CallDeferred(Control.MethodName.GrabFocus);
             return;
         }
+        var ware = TraderStock.Find(item.Id);
+        if (ware != null && !TraderStock.CanStillBuy(ware, _trader.Ledger))
+        {
+            Say("\"One to a customer, partner.\"", false);
+            return;
+        }
         _ctx.Player.Spend(item.Price);
         item.Sold = true;
+        TraderStock.RecordPurchase(_trader, item);
         Sfx.Ui("cash_register");
         _pendingWeaponItem = null;
         Say(item.Apply(_ctx, weapon), true);
@@ -155,10 +166,11 @@ public partial class ShopMenu : Control
 
     private void Reroll()
     {
+        if (_trader.Rerolls >= TraderStock.MaxRerolls) { Say("\"That's all I got, friend. Take it or leave it.\"", false); return; }
         int price = TraderStock.RerollPrice(_trader.Rerolls);
         if (!_ctx.Player.Spend(price)) { Say("\"Rerolls ain't free, partner.\"", false); return; }
         _trader.Rerolls++;
-        _trader.Stock = TraderStock.Roll(_trader.Visit, _ctx.Player, _ctx.Rng);
+        _trader.Stock = TraderStock.Roll(_trader.Visit, _ctx.Player, _ctx.Rng, _trader.Ledger);
         _pendingWeaponItem = null;
         Say("Doc rummages around in the back... \"How about these?\"", true);
         Refresh();

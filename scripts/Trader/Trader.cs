@@ -23,6 +23,8 @@ public partial class Trader : Node3D
     public float TimeLeft { get; private set; }
     public List<ShopItem> Stock { get; set; } = new();
     public int Rerolls { get; set; }
+    /// <summary>The run's purchase history (shared by every visit; set by TraderManager).</summary>
+    public TraderLedger Ledger { get; set; }
 
     public event Action Parked;
     public event Action Departed;
