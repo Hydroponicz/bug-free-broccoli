@@ -39,6 +39,14 @@ public partial class CorpseManager : Node3D
         }
     }
 
+    /// <summary>Debug: lay every corpse that isn't lying down flat. Returns how many.</summary>
+    public int LayDownAll()
+    {
+        int n = 0;
+        foreach (var c in _corpses) if (IsInstanceValid(c) && !c.Sinking) { c.LayDown(); n++; }
+        return n;
+    }
+
     /// <summary>Sink every corpse. Returns how many.</summary>
     public int ClearAll()
     {

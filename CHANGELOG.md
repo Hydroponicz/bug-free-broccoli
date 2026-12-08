@@ -54,6 +54,10 @@
 - **Guns fire where you face:** the Peacemaker, Scattergun and Gatling only shoot zombies within 50 degrees either side of
   the way you're facing (where the camera looks over the shoulder; the way you last walked with the classic camera).
   Zombies behind you have to be turned to face. Thrown Dynamite and the Preacher's Lantern still work all around you.
+- **Corpses always end up lying down:** a corpse is only frozen once it's lying on the ground. One that comes to rest
+  standing up (or leaning on a wall) gets pushed over, and after 3.5 s anything still upright or in the air is laid flat
+  on the ground. Corpses no longer pile on each other (which left bodies floating when the one underneath sank), and the
+  zombies' glowing eyes go dark when they die, so the dead are easy to tell from the living.
 - **Tiny Tubbs (new crew):** a big, stout gunner who deserted Fort Perdition with its **Gatling gun**. +40 max health,
   +1 armor, slower. On the train he cooks (+15 max health, +0.3 regen for the rider).
 - **Gatling Gun (new weapon):** Tiny's signature gun. Spins up, then hoses lead at the nearest zombie; spins down when

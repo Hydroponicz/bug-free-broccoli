@@ -723,15 +723,17 @@ public static class DebugCommands
         });
         c.Add(new DebugCommand
         {
-            Name = "corpses", Category = "Run & World", Usage = "[on|off|clear|life <s>|max <n>|info]",
-            Description = "Ragdoll corpses. on/off toggles ragdolls, 'clear' sinks them all, 'life 0' = never disappear, 'max' caps how many linger. Saved like Options.",
-            Suggest = i => i == 0 ? new[] { "on", "off", "clear", "life", "max", "info" } : null,
+            Name = "corpses", Category = "Run & World", Usage = "[on|off|clear|laydown|life <s>|max <n>|info]",
+            Description = "Ragdoll corpses. on/off toggles ragdolls, 'clear' sinks them all, 'laydown' lays every corpse flat on the ground now, 'life 0' = never disappear, 'max' caps how many linger. " +
+                          "'info' also counts corpses that landed badly and had to be laid down. Saved like Options.",
+            Suggest = i => i == 0 ? new[] { "on", "off", "clear", "laydown", "life", "max", "info" } : null,
             Run = a =>
             {
                 var cm = m.Enemies.Corpses;
                 switch (Arg(a, 0, "info").ToLowerInvariant())
                 {
                     case "clear": return Ok($"Sank {cm.ClearAll()} corpses.");
+                    case "laydown": return Ok($"Laid down {cm.LayDownAll()} corpses.");
                     case "life": Settings.CorpseLifetime = Mathf.Max(0f, F(a[1])); break;
                     case "max": Settings.MaxCorpses = Mathf.Max(0, I(a[1])); break;
                     case "info": break;
@@ -741,7 +743,7 @@ public static class DebugCommands
                 }
                 Settings.ApplyAndSave();
                 return Ok($"Ragdolls {(Settings.Ragdolls ? "on" : "OFF")}, linger {(Settings.CorpseLifetime <= 0 ? "forever" : $"{Settings.CorpseLifetime:0}s")}, " +
-                          $"max {Settings.MaxCorpses}. Lying around now: {cm.Count} (total this run: {cm.Spawned})");
+                          $"max {Settings.MaxCorpses}. Lying around now: {cm.Count} (total this run: {cm.Spawned}, laid down by hand: {Corpse.ForcedLayDowns})");
             },
         });
         c.Add(new DebugCommand

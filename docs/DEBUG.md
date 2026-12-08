@@ -102,7 +102,7 @@ command, and it's printed in the console when you click it, so you pick up the c
 | `magnet` | Pull all gold to you |
 | `dmgnumbers [on\|off]` | Floating damage numbers (saved like Options) |
 | `healthbars [hit\|always\|off\|cycle]` | Zombie health bars. `hit` (default) = show when damaged, fade 5 s after the last hit |
-| `corpses [on\|off\|clear\|life <s>\|max <n>\|info]` | Ragdoll corpses: toggle, sink them all, how long they linger (`life 0` = forever), how many stay |
+| `corpses [on\|off\|clear\|laydown\|life <s>\|max <n>\|info]` | Ragdoll corpses: toggle, sink them all, lay them all flat now, how long they linger (`life 0` = forever), how many stay. `info` also shows how many landed badly and were laid down automatically |
 | `drop <nugget\|dollar\|whiskey\|horseshoe> [count]` | Drop pickups in a ring around you |
 | `sound [list\|play <name>\|mute\|stats]` | Sound effects: list them all, play one (Tab-completes names), mute everything, or see how many played / were rate-limited |
 | `ambience [on\|off]` | Night crickets + wind loop |
