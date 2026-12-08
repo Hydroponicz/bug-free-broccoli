@@ -140,6 +140,36 @@ public partial class EnemyManager : Node3D
         return best;
     }
 
+    private readonly List<(float DistSq, Enemy E)> _candidates = new();
+
+    /// <summary>
+    /// Nearest zombie that can actually be seen from eye (no building/rock/cactus in between).
+    /// Checks the closest few candidates with raycasts, so guns don't waste shots into walls.
+    /// </summary>
+    public Enemy FindNearestVisible(Vector3 eye, float maxRange, HashSet<Enemy> exclude = null, int maxRaycasts = 6)
+    {
+        _candidates.Clear();
+        float rangeSq = maxRange * maxRange;
+        foreach (var e in Enemies)
+        {
+            if (e.IsDead || e.IsRising || (exclude != null && exclude.Contains(e))) continue;
+            var d = e.GlobalPosition - eye;
+            d.Y = 0;
+            float dsq = d.LengthSquared();
+            if (dsq < rangeSq) _candidates.Add((dsq, e));
+        }
+        if (_candidates.Count == 0) return null;
+        _candidates.Sort((a, b) => a.DistSq.CompareTo(b.DistSq));
+        int checks = Mathf.Min(maxRaycasts, _candidates.Count);
+        for (int i = 0; i < checks; i++)
+        {
+            var e = _candidates[i].E;
+            var target = e.GlobalPosition + new Vector3(0, e.Def.Height * 0.55f, 0);
+            if (WorldRay.IsClear(this, eye, target)) return e;
+        }
+        return null;
+    }
+
     public Enemy FindRandomInRange(Vector3 p, float range, RandomNumberGenerator rng)
     {
         _scratch.Clear();

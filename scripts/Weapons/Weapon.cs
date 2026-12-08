@@ -5,6 +5,8 @@ namespace GravedustGulch;
 
 /// <summary>
 /// Base class for auto-firing weapons. Subclasses define stats per level and what Fire() does.
+/// Weapons with a visible model override BuildModel() and attach it to one of the player's hands,
+/// placing a muzzle marker at the barrel tip; projectiles spawn from MuzzlePoint.
 /// To add a weapon: subclass this, then register it in UpgradeDatabase.WeaponFactories.
 /// </summary>
 public abstract partial class Weapon : Node3D
@@ -19,6 +21,9 @@ public abstract partial class Weapon : Node3D
     protected Node3D World;
     protected readonly RandomNumberGenerator Rng = new();
     protected readonly List<Enemy> Hits = new();
+
+    /// <summary>Marker at the barrel tip (null for weapons without a held model).</summary>
+    protected Marker3D Muzzle;
 
     private float _timer = 0.5f;
 
@@ -37,6 +42,12 @@ public abstract partial class Weapon : Node3D
         Rng.Randomize();
     }
 
+    /// <summary>Called once the weapon has been given to the player.</summary>
+    public void Equip() => BuildModel();
+
+    /// <summary>Override to attach a model to Player.RightArm.Hand / LeftArm.Hand and set Muzzle.</summary>
+    protected virtual void BuildModel() { }
+
     public void LevelUp()
     {
         if (!IsMaxed) Level++;
@@ -47,7 +58,12 @@ public abstract partial class Weapon : Node3D
 
     protected float Dmg(float baseDamage) => baseDamage * Player.Stats.DamageMult;
     protected float Area => Player.Stats.AreaMult;
-    protected Vector3 Muzzle => Player.GlobalPosition + new Vector3(0, 1.0f, 0);
+
+    /// <summary>World position of the barrel tip (falls back to chest height).</summary>
+    protected Vector3 MuzzlePoint => Muzzle != null && IsInstanceValid(Muzzle) ? Muzzle.GlobalPosition : Player.ChestPosition;
+
+    /// <summary>Where to aim on a zombie: a bit above its middle.</summary>
+    protected static Vector3 AimPoint(Enemy e) => e.GlobalPosition + new Vector3(0, e.Def.Height * 0.55f, 0);
 
     public override void _PhysicsProcess(double delta)
     {
@@ -60,7 +76,7 @@ public abstract partial class Weapon : Node3D
     protected void SpawnBullet(Vector3 from, Vector3 dir, float speed, float damage, float life, int pierce, float knockback, Color color, float size = 1f)
     {
         var b = new Bullet();
-        b.Setup(Enemies, dir, speed, damage, life, pierce, knockback, color, size);
+        b.Setup(Enemies, dir, speed, damage, life, pierce, knockback, color, size, Player.ChestPosition);
         World.AddChild(b);
         b.GlobalPosition = from;
     }

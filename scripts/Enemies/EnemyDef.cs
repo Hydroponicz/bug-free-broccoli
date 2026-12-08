@@ -14,6 +14,8 @@ public class EnemyDef
     public float Height = 1.9f;
     public float Xp;
     public float KnockbackResist; // 0..1
+    /// <summary>How hard this zombie shoves the player when they bump (0 = not at all, 1 = player gets all of it).</summary>
+    public float PushStrength = 0.35f;
     public bool IsBoss;
     public Action<Node3D> BuildModel;
 
@@ -40,7 +42,7 @@ public class EnemyDef
 
     public static readonly EnemyDef Coyote = new()
     {
-        Name = "Rotting Coyote", MaxHp = 8, Speed = 5.2f, Damage = 6, Radius = 0.4f, Height = 1.0f, Xp = 1,
+        Name = "Rotting Coyote", MaxHp = 8, Speed = 5.2f, Damage = 6, Radius = 0.4f, Height = 1.0f, Xp = 1, PushStrength = 0.2f,
         BuildModel = m =>
         {
             var fur = new Color(0.45f, 0.38f, 0.30f);
@@ -60,7 +62,7 @@ public class EnemyDef
 
     public static readonly EnemyDef Miner = new()
     {
-        Name = "Zombie Miner", MaxHp = 70, Speed = 1.9f, Damage = 16, Radius = 0.7f, Height = 2.4f, Xp = 5, KnockbackResist = 0.7f,
+        Name = "Zombie Miner", MaxHp = 70, Speed = 1.9f, Damage = 16, Radius = 0.7f, Height = 2.4f, Xp = 5, KnockbackResist = 0.7f, PushStrength = 0.6f,
         BuildModel = m =>
         {
             m.Scale = Vector3.One * 1.35f;
@@ -83,7 +85,7 @@ public class EnemyDef
 
     public static readonly EnemyDef Undertaker = new()
     {
-        Name = "The Undertaker", MaxHp = 900, Speed = 2.4f, Damage = 30, Radius = 1.2f, Height = 4.5f, Xp = 60, KnockbackResist = 0.95f, IsBoss = true,
+        Name = "The Undertaker", MaxHp = 900, Speed = 2.4f, Damage = 30, Radius = 1.2f, Height = 4.5f, Xp = 60, KnockbackResist = 0.95f, IsBoss = true, PushStrength = 0.85f,
         BuildModel = m =>
         {
             m.Scale = Vector3.One * 2.2f;

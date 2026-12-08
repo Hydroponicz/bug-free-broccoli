@@ -22,10 +22,13 @@ public partial class Dynamite : Weapon
         {
             var target = Enemies.FindRandomInRange(Player.GlobalPosition, 16f, Rng);
             if (target == null) break;
+            // Wind up and lob it from the left hand
+            Player.FaceToward(target.GlobalPosition);
+            Player.LeftArm.AimAt(target.GlobalPosition + new Vector3(0, 4f, 0), 0.35f);
             var stick = new DynamiteStick();
             stick.Setup(Enemies, target.GlobalPosition + new Vector3(Rng.RandfRange(-1, 1), 0, Rng.RandfRange(-1, 1)), Dmg(Damage), Radius, 0.75f + i * 0.08f);
             World.AddChild(stick);
-            stick.GlobalPosition = Muzzle;
+            stick.GlobalPosition = Player.LeftArm.Hand.GlobalPosition;
             any = true;
         }
         return any;

@@ -224,8 +224,11 @@ public partial class Arena : Node3D
         {
             if (_rng.Randf() < 0.25f) continue;
             var p = center + new Vector3(x * 3.2f + _rng.RandfRange(-0.4f, 0.4f), 0, z * 3.5f + _rng.RandfRange(-0.4f, 0.4f));
-            var grave = new Node3D { Position = p, RotationDegrees = new Vector3(_rng.RandfRange(-8, 8), _rng.RandfRange(-15, 15), _rng.RandfRange(-8, 8)) };
+            // Solid: blocks the player and bullets; zombies walk around it.
+            var grave = new StaticBody3D { CollisionLayer = 1, CollisionMask = 0, Position = p, RotationDegrees = new Vector3(_rng.RandfRange(-8, 8), _rng.RandfRange(-15, 15), _rng.RandfRange(-8, 8)) };
+            grave.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(0.9f, 1.4f, 0.3f) }, Position = new Vector3(0, 0.7f, 0) });
             AddChild(grave);
+            Obstacles.Add((new Vector2(p.X, p.Z), 0.5f));
             if (_rng.Randf() < 0.5f)
             {
                 Art.Box(grave, new Vector3(0.9f, 1.2f, 0.25f), Art.Stone, new Vector3(0, 0.6f, 0));

@@ -63,9 +63,29 @@ public partial class Enemy : Node3D
 
         var pos = GlobalPosition + (dir * Speed + Push) * dt;
         Push = Push.Lerp(Vector3.Zero, 1f - Mathf.Exp(-6f * dt));
+
+        // Solid against the player: split the overlap between moving this zombie back and
+        // shoving the player. Bigger zombies shove harder. Jumping over them avoids it.
+        var pp = player.GlobalPosition;
+        bool sameLevel = player.GlobalPosition.Y - GlobalPosition.Y < Def.Height * 0.8f;
+        if (!player.IsDead && sameLevel)
+        {
+            var away = new Vector3(pos.X - pp.X, 0, pos.Z - pp.Z);
+            float d = away.Length();
+            float min = Radius + Player.Radius;
+            if (d < min)
+            {
+                away = d > 0.001f ? away / d : -dir;
+                float overlap = min - d;
+                pos += away * overlap * (1f - Def.PushStrength);
+                player.AddPush(-away * overlap * Def.PushStrength);
+            }
+        }
+
         pos = arena.ResolveObstacles(pos, Radius);
         pos.Y = 0;
         GlobalPosition = pos;
+        dist = new Vector2(pos.X - pp.X, pos.Z - pp.Z).Length();
 
         if (dir != Vector3.Zero)
         {
@@ -81,8 +101,8 @@ public partial class Enemy : Node3D
         _model.Position = new Vector3(0, Mathf.Abs(Mathf.Sin(_phase)) * 0.06f, 0);
 
         // Contact damage
-        float reach = Radius + Player.Radius + 0.1f;
-        if (dist < reach && Mathf.Abs(player.GlobalPosition.Y - GlobalPosition.Y) < Def.Height * 0.8f)
+        float reach = Radius + Player.Radius + 0.15f;
+        if (dist < reach && sameLevel)
             player.TakeDamage(Damage);
     }
 

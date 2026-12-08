@@ -24,6 +24,11 @@ public partial class Player : CharacterBody3D
     public readonly Dictionary<string, int> PassiveLevels = new();
 
     public CameraRig Rig;
+    /// <summary>Right arm holds the starting revolver; left arm holds secondary weapons / throws.</summary>
+    public ArmMount RightArm { get; private set; }
+    public ArmMount LeftArm { get; private set; }
+    /// <summary>Roughly chest height: used as a safe ray origin so shots can't start inside walls.</summary>
+    public Vector3 ChestPosition => GlobalPosition + new Vector3(0, 1.2f, 0);
     public Vector3 Facing { get; private set; } = Vector3.Forward;
 
     public event Action Died;
@@ -34,6 +39,10 @@ public partial class Player : CharacterBody3D
     private Node3D _legL, _legR;
     private float _iframes;
     private float _walkPhase;
+    private Vector3 _pendingPush;     // displacement requested by zombies shoving us this frame
+    private Vector3 _aimFacing;
+    private float _aimFacingTimer;
+    private const float MaxPushSpeed = 9f;
 
     public static float XpForLevel(int level) => 5f + level * 6f + Mathf.Pow(level, 1.6f);
 
@@ -69,10 +78,13 @@ public partial class Player : CharacterBody3D
         Art.Box(_model, new Vector3(0.3f, 0.55f, 0.02f), Art.ShirtRed, new Vector3(0, 1.25f, 0.19f));
         Art.Box(_model, new Vector3(0.64f, 0.1f, 0.38f), Art.Black, new Vector3(0, 0.85f, 0));
         Art.Box(_model, new Vector3(0.1f, 0.08f, 0.02f), Art.Gold, new Vector3(0, 0.85f, 0.2f));
-        // Arms + revolver in right hand
-        Art.Box(_model, new Vector3(0.16f, 0.6f, 0.18f), Art.Leather, new Vector3(-0.4f, 1.15f, 0));
-        Art.Box(_model, new Vector3(0.16f, 0.6f, 0.18f), Art.Leather, new Vector3(0.4f, 1.15f, 0.1f), new Vector3(-30, 0, 0));
-        Art.Box(_model, new Vector3(0.08f, 0.12f, 0.35f), Art.Black, new Vector3(0.4f, 0.95f, 0.4f));
+        // Arms. The model faces +Z, so the character's right side is -X.
+        RightArm = new ArmMount { Name = "RightArm", Position = new Vector3(-0.4f, 1.45f, 0) };
+        LeftArm = new ArmMount { Name = "LeftArm", Position = new Vector3(0.4f, 1.45f, 0) };
+        _model.AddChild(RightArm);
+        _model.AddChild(LeftArm);
+        RightArm.Build(Art.Leather, Art.Skin);
+        LeftArm.Build(Art.Leather, Art.Skin);
         // Head, bandana, hat
         Art.Sphere(_model, 0.2f, Art.Skin, new Vector3(0, 1.74f, 0));
         Art.Box(_model, new Vector3(0.36f, 0.14f, 0.1f), Art.ShirtRed, new Vector3(0, 1.6f, 0.14f));
@@ -96,6 +108,13 @@ public partial class Player : CharacterBody3D
         var h = new Vector3(v.X, 0, v.Z).Lerp(targetH, 1f - Mathf.Exp(-Acceleration * dt));
         v.X = h.X; v.Z = h.Z;
 
+        // Zombies shoving us: convert the requested displacement into a velocity for this step only,
+        // so walls still block it (MoveAndSlide) and it doesn't linger in our own momentum.
+        var pushVel = _pendingPush / Mathf.Max(dt, 0.0001f);
+        _pendingPush = Vector3.Zero;
+        if (pushVel.Length() > MaxPushSpeed) pushVel = pushVel.Normalized() * MaxPushSpeed;
+        v.X += pushVel.X; v.Z += pushVel.Z;
+
         if (IsOnFloor())
         {
             if (Input.IsActionJustPressed(GameInput.Jump)) v.Y = JumpVelocity;
@@ -106,6 +125,7 @@ public partial class Player : CharacterBody3D
         }
         Velocity = v;
         MoveAndSlide();
+        Velocity -= new Vector3(pushVel.X, 0, pushVel.Z);
 
         // Safety net: never fall through the world
         if (GlobalPosition.Y < -5f) GlobalPosition = new Vector3(0, 1, 0);
@@ -122,18 +142,42 @@ public partial class Player : CharacterBody3D
 
     private void Animate(float dt, Vector3 dir)
     {
-        if (dir.LengthSquared() > 0.01f)
+        if (dir.LengthSquared() > 0.01f) Facing = dir.Normalized();
+
+        // Face what we're shooting at for a moment after firing, otherwise face where we're moving.
+        _aimFacingTimer -= dt;
+        Vector3 look = _aimFacingTimer > 0f ? _aimFacing : (dir.LengthSquared() > 0.01f ? dir : Vector3.Zero);
+        if (look != Vector3.Zero)
         {
-            Facing = dir.Normalized();
-            float targetYaw = Mathf.Atan2(dir.X, dir.Z);
-            _model.Rotation = new Vector3(0, Mathf.LerpAngle(_model.Rotation.Y, targetYaw, 1f - Mathf.Exp(-16f * dt)), 0);
+            float targetYaw = Mathf.Atan2(look.X, look.Z);
+            _model.Rotation = new Vector3(0, Mathf.LerpAngle(_model.Rotation.Y, targetYaw, 1f - Mathf.Exp(-18f * dt)), 0);
         }
+        RightArm.Tick(dt);
+        LeftArm.Tick(dt);
         float speed = new Vector2(Velocity.X, Velocity.Z).Length();
         _walkPhase += dt * speed * 1.6f;
         float swing = Mathf.Sin(_walkPhase) * Mathf.Clamp(speed / Stats.MoveSpeed, 0, 1) * 0.7f;
         _legL.Rotation = new Vector3(swing, 0, 0);
         _legR.Rotation = new Vector3(-swing, 0, 0);
         _model.Position = new Vector3(0, Mathf.Abs(Mathf.Sin(_walkPhase)) * 0.06f * Mathf.Clamp(speed, 0, 1), 0);
+    }
+
+    /// <summary>Turn the body toward a point we're attacking (used by weapons).</summary>
+    public void FaceToward(Vector3 worldPoint, float hold = 0.4f)
+    {
+        var d = worldPoint - GlobalPosition;
+        d.Y = 0;
+        if (d.LengthSquared() < 0.0001f) return;
+        _aimFacing = d.Normalized();
+        _aimFacingTimer = hold;
+    }
+
+    /// <summary>Zombies call this to shove the player (a displacement in metres, applied next physics step).</summary>
+    public void AddPush(Vector3 displacement)
+    {
+        if (IsDead) return;
+        displacement.Y = 0;
+        _pendingPush += displacement;
     }
 
     public void TakeDamage(float amount)
@@ -187,5 +231,6 @@ public partial class Player : CharacterBody3D
         weapon.Init(this, enemies, world);
         Weapons.Add(weapon);
         AddChild(weapon);
+        weapon.Equip();
     }
 }
