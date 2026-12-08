@@ -30,6 +30,13 @@ public partial class Player : CharacterBody3D
 
     public CameraRig Rig;
     /// <summary>Right arm holds the starting revolver; left arm holds secondary weapons / throws.</summary>
+    /// <summary>Who's playing (look + nothing else; bonuses are applied by Campaign). Set before adding to the tree.</summary>
+    public CharacterDef Character = CharacterDef.Drifter;
+    /// <summary>Campaign haul picked up this run (banked only if you survive).</summary>
+    public int RunCoal, RunSalvage;
+    /// <summary>Zombies drop silver more often (Silver-Tongue Sal).</summary>
+    public bool LuckySilver;
+
     public ArmMount RightArm { get; private set; }
     public ArmMount LeftArm { get; private set; }
     /// <summary>Hip holster on the right side. A gun parented here hangs barrel-down (its -Z points down).</summary>
@@ -77,14 +84,15 @@ public partial class Player : CharacterBody3D
         _legL = new Node3D { Position = new Vector3(-0.15f, 0.8f, 0) };
         _legR = new Node3D { Position = new Vector3(0.15f, 0.8f, 0) };
         _model.AddChild(_legL); _model.AddChild(_legR);
-        Art.Box(_legL, new Vector3(0.22f, 0.8f, 0.24f), Art.Denim, new Vector3(0, -0.4f, 0));
-        Art.Box(_legR, new Vector3(0.22f, 0.8f, 0.24f), Art.Denim, new Vector3(0, -0.4f, 0));
+        var look = Character ?? CharacterDef.Drifter;
+        Art.Box(_legL, new Vector3(0.22f, 0.8f, 0.24f), look.Pants, new Vector3(0, -0.4f, 0));
+        Art.Box(_legR, new Vector3(0.22f, 0.8f, 0.24f), look.Pants, new Vector3(0, -0.4f, 0));
         Art.Box(_legL, new Vector3(0.24f, 0.18f, 0.34f), Art.Black, new Vector3(0, -0.75f, 0.05f));
         Art.Box(_legR, new Vector3(0.24f, 0.18f, 0.34f), Art.Black, new Vector3(0, -0.75f, 0.05f));
 
         // Duster coat, shirt, belt
-        Art.Box(_model, new Vector3(0.62f, 0.75f, 0.36f), Art.Leather, new Vector3(0, 1.17f, 0));
-        Art.Box(_model, new Vector3(0.3f, 0.55f, 0.02f), Art.ShirtRed, new Vector3(0, 1.25f, 0.19f));
+        Art.Box(_model, new Vector3(0.62f, 0.75f, 0.36f), look.Coat, new Vector3(0, 1.17f, 0));
+        Art.Box(_model, new Vector3(0.3f, 0.55f, 0.02f), look.Shirt, new Vector3(0, 1.25f, 0.19f));
         Art.Box(_model, new Vector3(0.64f, 0.1f, 0.38f), Art.Black, new Vector3(0, 0.85f, 0));
         Art.Box(_model, new Vector3(0.1f, 0.08f, 0.02f), Art.Gold, new Vector3(0, 0.85f, 0.2f));
         // Arms. The model faces +Z, so the character's right side is -X.
@@ -92,17 +100,17 @@ public partial class Player : CharacterBody3D
         LeftArm = new ArmMount { Name = "LeftArm", Position = new Vector3(0.4f, 1.45f, 0) };
         _model.AddChild(RightArm);
         _model.AddChild(LeftArm);
-        RightArm.Build(Art.Leather, Art.Skin);
-        LeftArm.Build(Art.Leather, Art.Skin);
+        RightArm.Build(look.Coat, look.Skin);
+        LeftArm.Build(look.Coat, look.Skin);
         // Gun belt holster on the right hip (the Peacemaker lives here between draws).
         RightHolster = new Node3D { Name = "RightHolster", Position = new Vector3(-0.37f, 0.95f, 0.03f), RotationDegrees = new Vector3(-90, 0, 0) };
         _model.AddChild(RightHolster);
         Art.Box(RightHolster, new Vector3(0.11f, 0.13f, 0.3f), Art.Leather.Darkened(0.35f), new Vector3(0, 0.03f, -0.2f));
         Art.Box(_model, new Vector3(0.06f, 0.14f, 0.12f), Art.Black, new Vector3(-0.34f, 0.87f, 0.03f)); // belt loop
         // Head, bandana, hat
-        Art.Sphere(_model, 0.2f, Art.Skin, new Vector3(0, 1.74f, 0));
-        Art.Box(_model, new Vector3(0.36f, 0.14f, 0.1f), Art.ShirtRed, new Vector3(0, 1.6f, 0.14f));
-        Art.Hat(_model, new Vector3(0, 1.88f, 0), Art.Leather, 1f, new Vector3(-6, 0, 0));
+        Art.Sphere(_model, 0.2f, look.Skin, new Vector3(0, 1.74f, 0));
+        Art.Box(_model, new Vector3(0.36f, 0.14f, 0.1f), look.Shirt, new Vector3(0, 1.6f, 0.14f));
+        Art.Hat(_model, new Vector3(0, 1.88f, 0), look.HatColor, 1f, new Vector3(-6, 0, 0));
     }
 
     public override void _PhysicsProcess(double delta)

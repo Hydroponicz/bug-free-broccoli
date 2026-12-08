@@ -49,6 +49,10 @@ public static class DebugCommands
         ("Speed x3", "timescale 3"),
         ("Stats overlay", "overlay"),
         ("Almanac", "almanac"),
+        ("Train screen", "train"),
+        ("+100 resources", "res all 100"),
+        ("Hire everyone", "hire all"),
+        ("Max the train", "upgrade all max"),
         ("Mute sound", "sound mute"),
         ("Options", "options"),
         ("Restart run", "restart"),
@@ -115,14 +119,17 @@ public static class DebugCommands
         });
         c.Add(new DebugCommand
         {
-            Name = "list", Category = "General", Usage = "<weapons|perks|zombies|stats|wares>",
+            Name = "list", Category = "General", Usage = "<weapons|perks|zombies|stats|wares|crew|towns|cars>",
             Description = "List the ids you can use with give / perk / spawn / set / restock.",
-            Suggest = i => i == 0 ? new[] { "weapons", "perks", "zombies", "stats", "wares" } : null,
+            Suggest = i => i == 0 ? new[] { "weapons", "perks", "zombies", "stats", "wares", "crew", "towns", "cars" } : null,
             Run = a => Arg(a, 0, "")?.ToLowerInvariant() switch
             {
                 "weapons" => string.Join("\n", UpgradeDatabase.WeaponFactories.Select(w => $"  {w.Key,-12} {w.Name} - {w.Description}")),
                 "perks" => string.Join("\n", UpgradeDatabase.Passives.Select(p => $"  {p.Id,-12} {p.Title} ({p.Text}, max {p.MaxLevel})")),
                 "zombies" => string.Join("\n", EnemyDef.All.Select(e => $"  {e.Key,-12} {e.Name}  hp {e.MaxHp}  speed {e.Speed}  dmg {e.Damage}")),
+                "crew" => string.Join("\n", CharacterDef.All.Select(ch => $"  {ch.Id,-8} {ch.Name} ({ch.Title}) - ${ch.HireCost}{(ch.RecruitTown != null ? $", after clearing {ch.RecruitTown}" : "")}{(Campaign.Hired.Contains(ch.Id) ? "  [hired]" : "")}")),
+                "towns" => string.Join("\n", TownDef.All.Select(t => $"  {t.Id,-13} {t.Name} - danger {t.Danger}, {t.RunMinutes:0} min, {t.Kind}{(Campaign.Cleared.ContainsKey(t.Id) ? "  [cleared]" : "")}{(t.Id == Campaign.TownId ? "  <- train" : "")}")),
+                "cars" => string.Join("\n", TrainCarDef.All.Select(cd => $"  {cd.Id,-11} {cd.Name} - Lv {Campaign.Car(cd.Id)}/{cd.MaxLevel}")),
                 "wares" => string.Join("\n", TraderStock.Catalogue.Select(w => $"  {w.Id,-14} {w.Name} - ${w.BasePrice} base (visit {w.MinVisit}+) - {w.Description}")),
                 "stats" => string.Join("\n", StatFields.Select(f => $"  {f.Name.ToLowerInvariant(),-16} = {f.GetValue(m.Player.Stats)}")),
                 _ => Err("Use: list weapons | perks | zombies | stats | wares"),
@@ -389,6 +396,150 @@ public static class DebugCommands
             },
         });
 
+        // ------------------------------------------------------------ Train & map (campaign)
+        void SaveAndRefresh()
+        {
+            Campaign.Save();
+            if (m.StateName == "Hub") m.UI.ShowHub();
+        }
+        c.Add(new DebugCommand
+        {
+            Name = "train", Category = "Train & Map", Usage = "[open|info|reset]",
+            Description = "The train journey. 'open' = go to the train screen (abandons a stop), 'info' = resources, crew, map position, 'reset' = wipe the save and start a new journey.",
+            Suggest = i => i == 0 ? new[] { "open", "info", "reset" } : null,
+            Run = a =>
+            {
+                switch (Arg(a, 0, "open").ToLowerInvariant())
+                {
+                    case "info":
+                        Campaign.LoadOrNew();
+                        return Ok(Campaign.Summary()) + "\n" + Dim($"  On the train: {string.Join(", ", Campaign.OnTrain.Select(x => x.Name))}\n" +
+                            $"  Travel x{Campaign.TravelMult:0.00} coal, haul: coal x{Campaign.CoalMult:0.00}, salvage x{Campaign.SalvageMult:0.00}, silver x{Campaign.SilverMult:0.00}\n" +
+                            $"  Cleared: {(Campaign.Cleared.Count == 0 ? "none" : string.Join(", ", Campaign.Cleared.Select(kv => $"{kv.Key} x{kv.Value}")))}" +
+                            (Campaign.InRun ? $"\n  On a stop at {Campaign.RunTown.Name}: picked up {m.Player.RunCoal} coal, {m.Player.RunSalvage} salvage, ${m.Player.Money}" : ""));
+                    case "reset":
+                        Campaign.NewGame();
+                        SaveAndRefresh();
+                        return Ok("New journey started (save wiped).");
+                    default:
+                        m.DebugOpenHub();
+                        return Ok("To the train! (close the console)");
+                }
+            },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "res", Category = "Train & Map", Usage = "<coal|silver|salvage|all> <amount>",
+            Description = "Add (or with a negative number, remove) train resources. Coal ignores the tender limit.",
+            Suggest = i => i == 0 ? new[] { "coal", "silver", "salvage", "all" } : i == 1 ? new[] { "50", "100", "1000" } : null,
+            Run = a =>
+            {
+                Campaign.LoadOrNew();
+                int n = I(a[1]);
+                string what = a[0].ToLowerInvariant();
+                if (what is "coal" or "all") Campaign.Coal = Mathf.Max(0, Campaign.Coal + n);
+                if (what is "silver" or "all") Campaign.Silver = Mathf.Max(0, Campaign.Silver + n);
+                if (what is "salvage" or "all") Campaign.Salvage = Mathf.Max(0, Campaign.Salvage + n);
+                if (what is not ("coal" or "silver" or "salvage" or "all")) return Err("coal, silver, salvage or all");
+                SaveAndRefresh();
+                return Ok($"Coal {Campaign.Coal}, silver ${Campaign.Silver}, salvage {Campaign.Salvage}");
+            },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "hire", Category = "Train & Map", Usage = "<character|all>",
+            Description = "Hire a character for free, ignoring locks and bunk space. See 'list crew'.",
+            Suggest = i => i == 0 ? CharacterDef.All.Select(x => x.Id).Append("all") : null,
+            Run = a =>
+            {
+                Campaign.LoadOrNew();
+                var ids = a[0] == "all" ? CharacterDef.All.Select(x => x.Id) : new[] { CharacterDef.Find(a[0])?.Id };
+                if (ids.Any(x => x == null)) return Err("Unknown character. Try 'list crew'.");
+                foreach (var id in ids) if (!Campaign.Hired.Contains(id)) Campaign.Hired.Add(id);
+                SaveAndRefresh();
+                return Ok($"Crew: {string.Join(", ", Campaign.Hired)}");
+            },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "rider", Category = "Train & Map", Usage = "<character>",
+            Description = "Choose who rides out on the next stop (hires them if needed). Takes effect on the next stop.",
+            Suggest = i => i == 0 ? CharacterDef.All.Select(x => x.Id) : null,
+            Run = a =>
+            {
+                Campaign.LoadOrNew();
+                var ch = CharacterDef.Find(a[0]);
+                if (ch == null) return Err("Unknown character.");
+                if (!Campaign.Hired.Contains(ch.Id)) Campaign.Hired.Add(ch.Id);
+                Campaign.RiderId = ch.Id;
+                SaveAndRefresh();
+                return Ok($"{ch.Name} rides out next.");
+            },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "upgrade", Category = "Train & Map", Usage = "<car|all> <level|max>",
+            Description = "Set a train car's level for free. See 'list cars'.",
+            Suggest = i => i == 0 ? TrainCarDef.All.Select(x => x.Id).Append("all") : i == 1 ? new[] { "0", "1", "2", "3", "max" } : null,
+            Run = a =>
+            {
+                Campaign.LoadOrNew();
+                var cars = a[0] == "all" ? TrainCarDef.All : new[] { TrainCarDef.Find(a[0]) };
+                if (cars.Any(x => x == null)) return Err("Unknown car. Try 'list cars'.");
+                foreach (var car in cars)
+                    Campaign.CarLevels[car.Id] = Arg(a, 1, "max") == "max" ? car.MaxLevel : Mathf.Clamp(I(a[1]), 0, car.MaxLevel);
+                SaveAndRefresh();
+                return Ok(string.Join(", ", cars.Select(x => $"{x.Name} Lv {Campaign.Car(x.Id)}")));
+            },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "travel", Category = "Train & Map", Usage = "<town>",
+            Description = "Move the train to any town for free (no track or coal needed). See 'list towns'.",
+            Suggest = i => i == 0 ? TownDef.All.Select(x => x.Id) : null,
+            Run = a =>
+            {
+                Campaign.LoadOrNew();
+                var t = TownDef.Find(a[0]);
+                if (t == null) return Err("Unknown town. Try 'list towns'.");
+                Campaign.TownId = t.Id;
+                SaveAndRefresh();
+                return Ok($"The train is at {t.Name}.");
+            },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "cleartown", Category = "Train & Map", Usage = "<town|all>",
+            Description = "Mark towns as cleared (unlocks the characters you meet there).",
+            Suggest = i => i == 0 ? TownDef.All.Select(x => x.Id).Append("all") : null,
+            Run = a =>
+            {
+                Campaign.LoadOrNew();
+                var towns = a[0] == "all" ? TownDef.All : new[] { TownDef.Find(a[0]) };
+                if (towns.Any(x => x == null)) return Err("Unknown town.");
+                foreach (var t in towns) Campaign.Cleared[t.Id] = Mathf.Max(1, Campaign.Cleared.TryGetValue(t.Id, out int n) ? n : 0);
+                SaveAndRefresh();
+                return Ok($"Cleared: {string.Join(", ", towns.Select(x => x.Name))}");
+            },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "stop", Category = "Train & Map", Description = "Stop the train at its current town and start that fight now.",
+            Run = _ => { m.DebugStop(); return Ok($"Stopping at {Campaign.Town.Name}..."); },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "haul", Category = "Train & Map", Usage = "[coal] [salvage]",
+            Description = "On a stop: show what you've picked up, or add coal / salvage to it (banked only if you survive).",
+            Run = a =>
+            {
+                if (!Campaign.InRun) return Err("Not on a train stop. Use 'stop' first.");
+                if (a.Length > 0) m.Player.RunCoal += I(a[0]);
+                if (a.Length > 1) m.Player.RunSalvage += I(a[1]);
+                return Ok($"{Campaign.RunTown.Name}: {m.Player.RunCoal} coal, {m.Player.RunSalvage} salvage, ${m.Player.Money} silver picked up. 'win' to bring it home.");
+            },
+        });
+
         // ------------------------------------------------------------ Run & world
         c.Add(new DebugCommand
         {
@@ -502,7 +653,7 @@ public static class DebugCommands
                 for (int i = 0; i < n; i++)
                 {
                     float ang = i * Mathf.Tau / n, r = 2.5f + (i % 3) * 0.8f;
-                    float value = kind switch { PickupKind.Nugget => 1, PickupKind.Dollar => 1, PickupKind.Whiskey => 25, _ => 0 };
+                    float value = kind switch { PickupKind.Nugget => 1, PickupKind.Dollar => 1, PickupKind.Whiskey => 25, PickupKind.Horseshoe => 0, _ => 1 };
                     m.Pickups.DebugDrop(kind, p + new Vector3(Mathf.Cos(ang) * r, 0, Mathf.Sin(ang) * r), value);
                 }
                 return Ok($"Dropped {n} x {kind}");

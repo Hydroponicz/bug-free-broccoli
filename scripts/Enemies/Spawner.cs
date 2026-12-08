@@ -18,6 +18,8 @@ public partial class Spawner : Node
     public bool Enabled = true;
     public int MaxEnemies = 320;
     public float BossInterval = 240f; // seconds
+    /// <summary>Town danger on train stops (see TownDef): zombie health and spawn pressure.</summary>
+    public float HpScale = 1f, SpawnScale = 1f;
 
     private readonly RandomNumberGenerator _rng = new();
     private float _spawnTimer = 1f;
@@ -35,7 +37,7 @@ public partial class Spawner : Node
         _spawnTimer -= (float)delta;
         if (_spawnTimer <= 0f)
         {
-            _spawnTimer = Mathf.Max(0.18f, 1.2f - minutes * 0.09f);
+            _spawnTimer = Mathf.Max(0.18f, 1.2f - minutes * 0.09f) / SpawnScale;
             int batch = 1 + (int)(minutes / 1.5f);
             for (int i = 0; i < batch && Enemies.Count < MaxEnemies; i++)
                 SpawnOne(PickType(minutes), minutes);
@@ -83,7 +85,7 @@ public partial class Spawner : Node
         pos.X = Mathf.Clamp(pos.X, -lim, lim);
         pos.Z = Mathf.Clamp(pos.Z, -lim, lim);
         float bossScale = def.IsBoss ? 1f + _bossesSpawned * 0.6f : 1f;
-        return Enemies.Spawn(def, pos, HpMult(minutes) * bossScale, 1f + minutes * 0.015f);
+        return Enemies.Spawn(def, pos, HpMult(minutes) * bossScale * HpScale, 1f + minutes * 0.015f);
     }
 
     /// <summary>A ring of zombies rising all around the player at once.</summary>

@@ -25,7 +25,7 @@ command, and it's printed in the console when you click it, so you pick up the c
 | `clear` | Clear the console |
 | `version` | Show game / Godot / .NET version and build type |
 | `overlay [on\|off]` | Stats overlay (same as F3) |
-| `list <weapons\|perks\|zombies\|stats\|wares>` | Show the ids you can use with other commands |
+| `list <weapons\|perks\|zombies\|stats\|wares\|crew\|towns\|cars>` | Show the ids you can use with other commands |
 
 ### Player
 | Command | What it does |
@@ -71,6 +71,19 @@ command, and it's printed in the console when you click it, so you pick up the c
 | `shop` | Open Doc's shop instantly from anywhere (brings him in if needed) |
 | `restock [item]` | Free re-roll of his stock (also refills rerolls), or put a specific item on the shelf, ignoring the one-per-visit limit (`restock rabbitfoot`) |
 
+### Train & map (the journey)
+| Command | What it does |
+|---|---|
+| `train [open\|info\|reset]` | Go to the train screen (abandons a stop), show resources/crew/bonuses/cleared towns, or wipe the save and start a new journey |
+| `res <coal\|silver\|salvage\|all> <amount>` | Add (or remove) train resources: `res all 500` |
+| `hire <character\|all>` | Hire for free, ignoring locks and bunks: `drifter`, `cole`, `mercy`, `dolly`, `bill`, `sal`, `hattie`, `hank` |
+| `rider <character>` | Who rides out on the next stop |
+| `upgrade <car\|all> <level\|max>` | Set a train car's level: `locomotive`, `tender`, `bunk`, `armory`, `infirmary`, `saloon` |
+| `travel <town>` | Move the train anywhere for free (see `list towns`) |
+| `cleartown <town\|all>` | Mark towns cleared (unlocks their recruits) |
+| `stop` | Stop the train here and start the fight now |
+| `haul [coal] [salvage]` | On a stop: show or add to what you've picked up (banked only if you survive; `win` to test) |
+
 ### Run & world
 | Command | What it does |
 |---|---|
@@ -113,6 +126,9 @@ the console, so new ones show up automatically. Pickups, events and places are l
 - **Hunt for zombies stuck behind buildings:** `xray labels`
 - **Watch the quick-draw:** `spawning off; give revolver; perk bandolier 2; spawn cowpoke 5; timescale 0.2`
 - **Ragdoll pile-up:** `corpses life 0; corpses max 200; give all; maxweapons; horde`
+- **Try a character:** `rider hattie; stop` (Hattie on a stop at the train's town)
+- **Late-game train:** `res all 1000; hire all; upgrade all max; travel perdition; train`
+- **Test the haul screen:** `stop`, then `haul 20 10; win`
 - **Sound check:** `sound list`, then `sound play explosion`, `sound play boss_roar`... and `sound stats` during a big fight
 - **Health bars:** `healthbars always` to see every bar; `healthbars hit` for the normal fade-after-5-s
 - **Performance test:** `god; maxzombies 600; spawn cowpoke 500` then press **F3**

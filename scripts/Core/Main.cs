@@ -4,19 +4,26 @@ namespace GravedustGulch;
 
 /// <summary>
 /// Entry point (attached to scenes/Main.tscn). Builds the world, wires systems together
-/// and runs the game state machine: Title -> Playing <-> (LevelUp | Paused | Shop) -> GameOver.
+/// and runs the game state machine:
+///   Title -> Hub (the train) -> Playing (a stop) <-> (LevelUp | Paused | Shop) -> GameOver -> Hub
+///   Title -> Playing (quick run, no train) -> GameOver -> Title
+/// Moving between the hub and a run reloads the scene; <see cref="Boot"/> says what to open next.
 /// </summary>
 public partial class Main : Node3D
 {
-    /// <summary>Length of a run. Survive this long to see the dawn.</summary>
-    public const float RunLength = 15f * 60f;
+    /// <summary>Length of a quick run. Train stops use their town's length.</summary>
+    public const float QuickRunLength = 15f * 60f;
+    private float _runLength = QuickRunLength;
+    /// <summary>Survive this long to see the dawn.</summary>
+    public float RunLength => _runLength;
 
-    private enum State { Title, Playing, LevelUp, Paused, Shop, GameOver }
+    private enum State { Title, Hub, Playing, LevelUp, Paused, Shop, GameOver }
+    private enum Boot { Title, QuickRun, Hub, Stop }
 
     /// <summary>Invulnerability after leaving the shop, so you don't step out into a free hit.</summary>
     private const float ShopExitGrace = 1.5f;
 
-    private static bool _skipTitleOnReload;
+    private static Boot _boot = Boot.Title;
 
     private State _state;
     private Node3D _world;
@@ -57,10 +64,10 @@ public partial class Main : Node3D
 
     public void DebugSetRunTime(float seconds)
     {
-        _runTime = Mathf.Clamp(seconds, 0f, RunLength);
+        _runTime = Mathf.Clamp(seconds, 0f, _runLength);
         _spawner.SyncToTime(_runTime);
         _traders.SyncToTime(_runTime);
-        _arena.SetTimeOfDay(_runTime / RunLength);
+        _arena.SetTimeOfDay(_runTime / _runLength);
     }
 
     public void DebugEndRun(bool won)
@@ -68,12 +75,26 @@ public partial class Main : Node3D
         if (_state is State.Playing or State.Paused or State.LevelUp or State.Shop) EndRun(won);
     }
 
-    public void DebugRestart() => Reload(skipTitle: true);
+    public void DebugRestart() => Reload(Campaign.InRun ? Boot.Stop : Boot.QuickRun);
 
     public void DebugStartRun()
     {
-        if (_state == State.Title) StartRun();
+        if (_state == State.Title) { Campaign.CancelRun(); StartRun(); }
     }
+
+    /// <summary>Debug: open the train screen (from anywhere; abandons a stop in progress).</summary>
+    public void DebugOpenHub()
+    {
+        if (_state == State.Hub) { _ui.ShowHub(); return; }
+        if (Campaign.InRun) Campaign.CancelRun();
+        Campaign.LoadOrNew();
+        Reload(Boot.Hub);
+    }
+
+    /// <summary>Debug: stop the train at the current town right now.</summary>
+    public void DebugStop() => StopTrain();
+
+    public bool IsCampaignRun => Campaign.InRun && _state is State.Playing or State.Paused or State.LevelUp or State.Shop;
 
     public override void _Ready()
     {
@@ -94,7 +115,8 @@ public partial class Main : Node3D
         _arena = new Arena { Name = "Arena" };
         _world.AddChild(_arena);
 
-        _player = new Player { Name = "Player", Position = new Vector3(0, 0.1f, 0) };
+        if (_boot != Boot.Stop) Campaign.CancelRun();
+        _player = new Player { Name = "Player", Position = new Vector3(0, 0.1f, 0), Character = Campaign.InRun ? Campaign.Rider : CharacterDef.Drifter };
         _world.AddChild(_player);
 
         _rig = new CameraRig { Name = "CameraRig", Target = _player };
@@ -126,10 +148,13 @@ public partial class Main : Node3D
         _spawner.Announce += text => _ui.Announce(text);
         _traders.Announce += text => _ui.Announce(text);
         _ui.ShopCloseRequested += CloseShop;
-        _ui.StartPressed += StartRun;
+        _ui.StartPressed += () => { Campaign.CancelRun(); StartRun(); };
+        _ui.HubPressed += GoToHub;
+        _ui.NewJourneyPressed += () => { Campaign.NewGame(); GoToHub(); };
+        _ui.StopPressed += StopTrain;
         _ui.ResumePressed += Resume;
-        _ui.RestartPressed += () => Reload(skipTitle: true);
-        _ui.TitlePressed += () => Reload(skipTitle: false);
+        _ui.RestartPressed += () => Reload(Campaign.InRun ? Boot.Stop : Boot.QuickRun);
+        _ui.TitlePressed += QuitToTitle;
         _ui.QuitPressed += () => GetTree().Quit();
         _ui.UpgradeChosen += OnUpgradeChosen;
         _ui.TestRequested += OnTestRequested;
@@ -145,14 +170,23 @@ public partial class Main : Node3D
             Engine.TimeScale = 4.0;
             CallDeferred(MethodName.StartRun);
         }
-        else if (_skipTitleOnReload)
-        {
-            _skipTitleOnReload = false;
-            CallDeferred(MethodName.StartRun);
-        }
         else
         {
-            EnterTitle();
+            var boot = _boot;
+            _boot = Boot.Title;
+            switch (boot)
+            {
+                case Boot.QuickRun:
+                case Boot.Stop:
+                    CallDeferred(MethodName.StartRun);
+                    break;
+                case Boot.Hub:
+                    EnterHub();
+                    break;
+                default:
+                    EnterTitle();
+                    break;
+            }
         }
     }
 
@@ -164,16 +198,68 @@ public partial class Main : Node3D
         _ui.ShowTitle();
     }
 
+    // ---------------------------------------------------------------- the train (campaign)
+    private void GoToHub()
+    {
+        Campaign.LoadOrNew();
+        if (_state == State.Title) EnterHub();
+        else Reload(Boot.Hub);
+    }
+
+    private void EnterHub()
+    {
+        Campaign.LoadOrNew();
+        Campaign.CancelRun();
+        _state = State.Hub;
+        GetTree().Paused = true;
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+        _ui.ShowHub();
+    }
+
+    private void StopTrain()
+    {
+        Campaign.LoadOrNew();
+        Campaign.BeginStop();
+        Reload(Boot.Stop);
+    }
+
+    private void QuitToTitle()
+    {
+        // Leaving a stop early counts as not making it back: the haul is lost, then back to the train.
+        if (Campaign.InRun && _state is State.Paused or State.Playing or State.LevelUp or State.Shop)
+        {
+            Campaign.FinishRun(false, _player);
+            Reload(Boot.Hub);
+            return;
+        }
+        Reload(Boot.Title);
+    }
+
     private void StartRun()
     {
         _state = State.Playing;
         _runTime = 0f;
         _kills = 0;
-        _player.AddWeapon(new Revolver(), _enemies, _world);
+        var town = Campaign.RunTown;
+        if (town != null)
+        {
+            // A train stop: the town sets the length and danger; the rider, crew and cars set the bonuses.
+            _runLength = town.RunSeconds;
+            _spawner.HpScale = town.HpMult;
+            _spawner.SpawnScale = town.SpawnMult;
+            var weapon = UpgradeDatabase.FindWeapon(Campaign.Rider.StartWeapon) ?? UpgradeDatabase.WeaponFactories[0];
+            UpgradeDatabase.GiveWeapon(_player, weapon, _enemies, _world);
+            Campaign.ApplyRunBonuses(_player);
+        }
+        else
+        {
+            _runLength = QuickRunLength;
+            _player.AddWeapon(new Revolver(), _enemies, _world);
+        }
         GetTree().Paused = false;
         Input.MouseMode = Input.MouseModeEnum.Captured;
         _ui.ShowHud();
-        _ui.Announce("SURVIVE TILL DAWN");
+        _ui.Announce(town != null ? $"{town.Name.ToUpperInvariant()}: SURVIVE TILL DAWN" : "SURVIVE TILL DAWN");
         if (_pendingTest != null)
         {
             var cmd = _pendingTest;
@@ -190,6 +276,7 @@ public partial class Main : Node3D
         {
             case State.Title:
                 _pendingTest = commands;
+                Campaign.CancelRun();
                 StartRun();
                 break;
             case State.Paused:
@@ -198,7 +285,7 @@ public partial class Main : Node3D
                 break;
             case State.GameOver:
                 _pendingTest = commands;
-                Reload(skipTitle: true);
+                Reload(Boot.QuickRun);
                 break;
             default:
                 RunTest(commands);
@@ -219,11 +306,11 @@ public partial class Main : Node3D
 
         _runTime += (float)delta;
         if (_smokeTest) SmokeTestTick();
-        _arena.SetTimeOfDay(_runTime / RunLength);
+        _arena.SetTimeOfDay(_runTime / _runLength);
         _ui.UpdateHud(_player, _runTime, _kills);
         _ui.UpdateTrader(_player, _traders.Current, _rig.Camera);
 
-        if (_runTime >= RunLength)
+        if (_runTime >= _runLength)
         {
             EndRun(won: true);
             return;
@@ -380,7 +467,8 @@ public partial class Main : Node3D
         _state = State.GameOver;
         GetTree().Paused = true;
         Input.MouseMode = Input.MouseModeEnum.Visible;
-        _ui.ShowGameOver(won, _runTime, _player.Level, _kills);
+        var haul = Campaign.InRun ? Campaign.FinishRun(won, _player) : null;
+        _ui.ShowGameOver(won, _runTime, _player.Level, _kills, haul);
         if (_smokeTest)
         {
             GD.Print($"[smoke] RUN OVER won={won} time={_runTime:0}s level={_player.Level} kills={_kills}");
@@ -388,9 +476,9 @@ public partial class Main : Node3D
         }
     }
 
-    private void Reload(bool skipTitle)
+    private void Reload(Boot boot)
     {
-        _skipTitleOnReload = skipTitle;
+        _boot = boot;
         GetTree().Paused = false;
         GetTree().ReloadCurrentScene();
     }

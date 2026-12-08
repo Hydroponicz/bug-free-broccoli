@@ -29,12 +29,23 @@
   for Effects, Menus and Night ambience.
 - **Ragdolls fixed:** corpses get a collision box fitted to their model and slump or roll onto their side instead of
   spinning through the air (coyotes especially).
+- **The Iron Hearse (train journey):** a world map of 9 towns joined by railroad tracks. Riding a track costs coal.
+  At any town you can **stop the train and fight**: survive till dawn (6-15 min, danger 1-5) to bring back coal,
+  salvage and silver; die or abandon and the haul is lost. Zombies on stops drop coal lumps and salvage crates.
+  - **Train cars** to build and upgrade with silver + salvage: Locomotive (cheaper travel), Coal Tender (holds more
+    coal), Bunk Car (more crew), Armory (+damage), Infirmary (+health), Saloon Car (+silver).
+  - **Crew:** 8 characters, each with their own look, starting weapon and bonus when they ride out, plus a passive
+    for the rider when they stay on the train (e.g. Old Cole cuts coal use, Sister Mercy gives regen). Most are
+    met by clearing a town, then hired with silver.
+  - Saved to `user://campaign.cfg`. The main menu has Continue / New Journey; the old mode is "Quick Run".
+  - Almanac has new Crew, Towns and Train tabs.
 - **Doc's prices fight back:** every tonic gets 60% pricier each time you buy it (for the whole run). Lucky Rabbit's
   Foot, Gunsmith's Tonic and Elixir of Vigor are one per visit, the rest two per visit, and rerolls can't bring them back.
   Rerolls are limited to 2 per visit and cost $10 then $20.
 - **Peacemaker toned down:** 7 damage (+2.5 per level, was 10 +4), fires every 1.0 s (0.85 s from level 4), pierces
   at most 2, range 20 m.
-- **Debug:** `trader resetprices`, purchases and rerolls in `trader status`, `sound`, `ambience`, `healthbars`, `corpses`, `drop`, `quickdraw`, `almanac`, `options`, `paths`, `goto`, `textures`; corpse/health-bar
+- **Debug:** `train`, `res`, `hire`, `rider`, `upgrade`, `travel`, `cleartown`, `stop`, `haul`, `list crew/towns/cars`,
+  new quick actions; `trader resetprices`, purchases and rerolls in `trader status`, `sound`, `ambience`, `healthbars`, `corpses`, `drop`, `quickdraw`, `almanac`, `options`, `paths`, `goto`, `textures`; corpse/health-bar
   info in F3; new quick actions.
 - **Debug:** `xray` (see zombies through walls, colour-coded, optional HP labels), `money`, `trader`, `shop`,
   `restock`, `list wares`, new quick actions, trader and money info in the F3 overlay.

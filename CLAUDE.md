@@ -10,7 +10,13 @@ Godot 4.7.2 (.NET / C#) Western zombie survivors-like, aimed at a Steam release.
   **update the debug console** in `scripts/Debug/DebugCommands.cs`: add or adjust commands (with Tab
   suggestions), add a quick-action button if it's handy, and update `docs/DEBUG.md`.
 - Weapons (`UpgradeDatabase.WeaponFactories`), perks (`UpgradeDatabase.Passives`), zombies (`EnemyDef.All`)
-  `PlayerStats` fields and trader wares (`TraderStock.Catalogue`) are picked up automatically. Give new entries a short lowercase `Key`/`Id`.
+  `PlayerStats` fields, trader wares (`TraderStock.Catalogue`), crew (`CharacterDef.All`), towns (`TownDef.All` + `TownDef.Tracks`)
+  and train cars (`TrainCarDef.All`) are picked up automatically. Give new entries a short lowercase `Key`/`Id`.
+
+## Train journey (campaign)
+- `scripts/Campaign/`: `Campaign.cs` holds the saved state (`user://campaign.cfg`) and all the rules (travel, hiring,
+  upgrades, run bonuses, haul). The hub screen is `scripts/UI/TrainHub.cs` (+ `MapView.cs`). Main reloads the scene
+  between the hub and a stop (`Main.Boot`).
 
 ## Menus
 - Player options live in `scripts/Core/Settings.cs` (saved to `user://settings.cfg`) with a row in `scripts/UI/OptionsMenu.cs`.

@@ -39,6 +39,9 @@ All art is placeholder geometry built in code, so you don't need to import any a
 - **Doc Pettigrew's Miracle Tonics**: a snake-oil salesman rolls in with his barred stagecoach at 3:00, 6:00 and 9:00.
   Walk up and press **E** to buy tonics with silver dollars (the game pauses while you shop). He leaves after 60 seconds.
 - **Night to dawn**: the sky and sun shift from midnight to sunrise over the run.
+- **The Iron Hearse**: a train journey across a map of 9 towns. Spend coal to ride the rails, stop the train to fight
+  for coal, salvage and silver, upgrade your train's cars and hire a crew of 8 characters (each with a starting weapon,
+  a bonus when they ride out, and a passive when they stay aboard). Progress is saved.
 - **Town**: six enterable buildings with furnished interiors. Zombies path around them and come in through the doors.
 - **Zombie health bars** (shown when hurt), **ragdoll corpses** that linger, and the Peacemaker **quick-draw** animation.
 - **Main menu** with the **Almanac** (browse everything in the game, with 3D previews and test buttons) and **Options** (saved).
@@ -60,6 +63,7 @@ scripts/Upgrades/         Level-up choices (weapons + perks)
 scripts/Trader/           Doc Pettigrew's stagecoach, visit schedule and wares
 scripts/UI/               HUD, main menu, Options, Almanac (3D previews), shop
 shaders/                  Health bar shader
+scripts/Campaign/         Train journey: characters, towns + tracks, train cars, save/rules
 scripts/Debug/            Debug console + all debug commands (update with every feature!)
 docs/                     Branch workflow, Steam release checklist, roadmap
 ```

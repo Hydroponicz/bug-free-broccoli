@@ -7,7 +7,10 @@ namespace GravedustGulch;
 /// <summary>All 2D UI: HUD, main menu, Options, Almanac, level-up picker, pause and game-over screens.</summary>
 public partial class GameUI : CanvasLayer
 {
-    public event Action StartPressed;
+    public event Action StartPressed;      // quick run (no train)
+    public event Action HubPressed;        // board the train (continue / start the journey)
+    public event Action NewJourneyPressed; // wipe the save and start over
+    public event Action StopPressed;       // stop the train at the current town and fight
     public event Action ResumePressed;
     public event Action RestartPressed;
     public event Action TitlePressed;
@@ -22,6 +25,9 @@ public partial class GameUI : CanvasLayer
     private ShopMenu _shop;
     private OptionsMenu _options;
     private AlmanacMenu _almanac;
+    private TrainHub _hub;
+    private Button _boardButton, _newJourneyButton, _pauseQuitButton, _rideAgainButton, _toTrainButton;
+    private bool _confirmNewJourney;
     private Control _returnTo; // the screen Options / Almanac go back to
     private Label _moneyLabel, _traderPrompt, _traderTimer;
     private Control _traderArrow;
@@ -58,6 +64,10 @@ public partial class GameUI : CanvasLayer
         _almanac.Closed += BackFromSubmenu;
         _almanac.TestRequested += cmd => { _almanac.Visible = false; TestRequested?.Invoke(cmd); };
         _root.AddChild(_almanac);
+        _hub = new TrainHub();
+        _hub.StopRequested += () => StopPressed?.Invoke();
+        _hub.MenuRequested += () => TitlePressed?.Invoke();
+        _root.AddChild(_hub);
         HideAll();
     }
 
@@ -105,7 +115,7 @@ public partial class GameUI : CanvasLayer
 
         _moneyLabel = UiTheme.Label("$0", 24, new Color(0.85f, 0.9f, 1f), HorizontalAlignment.Right);
         _moneyLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
-        _moneyLabel.OffsetLeft = -260; _moneyLabel.OffsetRight = -18; _moneyLabel.OffsetTop = 62;
+        _moneyLabel.OffsetLeft = -460; _moneyLabel.OffsetRight = -18; _moneyLabel.OffsetTop = 62;
         _hud.AddChild(_moneyLabel);
 
         _traderTimer = UiTheme.Label("", 18, UiTheme.GoldText, HorizontalAlignment.Right);
@@ -177,7 +187,7 @@ public partial class GameUI : CanvasLayer
     /// <summary>Money counter, "press E" prompt, departure timer and the off-screen arrow.</summary>
     public void UpdateTrader(Player p, Trader trader, Camera3D cam)
     {
-        _moneyLabel.Text = $"${p.Money}";
+        _moneyLabel.Text = Campaign.InRun ? $"Coal {p.RunCoal}   Salvage {p.RunSalvage}   ${p.Money}" : $"${p.Money}";
         bool parked = trader != null && IsInstanceValid(trader) && trader.State == Trader.Phase.Parked;
         bool inRange = parked && trader.PlayerInRange(p.GlobalPosition);
         _traderPrompt.Text = inRange ? $"[E]  Trade with {TraderStock.TraderName}" : "";
@@ -272,9 +282,18 @@ public partial class GameUI : CanvasLayer
         var title = UiTheme.Label("GRAVEDUST GULCH", 72, UiTheme.GoldText);
         title.AddThemeConstantOverride("outline_size", 14);
         v.AddChild(title);
-        v.AddChild(UiTheme.Label("The dead won't stay buried. Survive till dawn.", 22));
+        v.AddChild(UiTheme.Label("The dead won't stay buried. Ride the rails, clear the towns.", 22));
         v.AddChild(new Control { CustomMinimumSize = new Vector2(0, 20) });
-        v.AddChild(MakeButton("Ride Out", () => StartPressed?.Invoke()));
+        _boardButton = MakeButton("Board the Train", () => HubPressed?.Invoke());
+        v.AddChild(_boardButton);
+        _newJourneyButton = MakeButton("New Journey", () =>
+        {
+            if (!_confirmNewJourney) { _confirmNewJourney = true; _newJourneyButton.Text = "Really start over? Click again"; return; }
+            _confirmNewJourney = false;
+            NewJourneyPressed?.Invoke();
+        });
+        v.AddChild(_newJourneyButton);
+        v.AddChild(MakeButton("Quick Run (no train)", () => StartPressed?.Invoke()));
         v.AddChild(MakeButton("Almanac", OpenAlmanac));
         v.AddChild(MakeButton("Options", OpenOptions));
         v.AddChild(MakeButton("Quit", () => QuitPressed?.Invoke()));
@@ -376,7 +395,8 @@ public partial class GameUI : CanvasLayer
         v.AddChild(MakeButton("Almanac", OpenAlmanac));
         v.AddChild(MakeButton("Options", OpenOptions));
         v.AddChild(MakeButton("Restart Run", () => RestartPressed?.Invoke()));
-        v.AddChild(MakeButton("Quit to Title", () => TitlePressed?.Invoke()));
+        _pauseQuitButton = MakeButton("Quit to Title", () => TitlePressed?.Invoke());
+        v.AddChild(_pauseQuitButton);
         v.AddChild(MakeButton("Quit Game", () => QuitPressed?.Invoke()));
     }
 
@@ -397,17 +417,38 @@ public partial class GameUI : CanvasLayer
         v.AddChild(_gameOverTitle);
         _gameOverStats = UiTheme.Label("", 22);
         v.AddChild(_gameOverStats);
-        v.AddChild(MakeButton("Ride Again", () => RestartPressed?.Invoke()));
+        _toTrainButton = MakeButton("Back to the Train", () => HubPressed?.Invoke());
+        v.AddChild(_toTrainButton);
+        _rideAgainButton = MakeButton("Ride Again", () => RestartPressed?.Invoke());
+        v.AddChild(_rideAgainButton);
         v.AddChild(MakeButton("Quit to Title", () => TitlePressed?.Invoke()));
         v.AddChild(MakeButton("Quit Game", () => QuitPressed?.Invoke()));
     }
 
     // ---------- Screen switching ----------
-    public void ShowTitle() { HideAll(); _title.Visible = true; FocusFirstButton(_title); }
-    public void ShowHud() { HideAll(); _hud.Visible = true; }
-    public void ShowPause() { HideAll(); _hud.Visible = true; _pause.Visible = true; FocusFirstButton(_pause); }
+    public void ShowTitle()
+    {
+        HideAll();
+        _title.Visible = true;
+        _boardButton.Text = Campaign.HasSave ? "Continue Journey" : "Board the Train";
+        _newJourneyButton.Visible = Campaign.HasSave;
+        _newJourneyButton.Text = "New Journey";
+        _confirmNewJourney = false;
+        FocusFirstButton(_title);
+    }
 
-    public void ShowGameOver(bool won, float time, int level, int kills)
+    public void ShowHub() { HideAll(); _hub.Open(); }
+    public void ShowHud() { HideAll(); _hud.Visible = true; }
+    public void ShowPause()
+    {
+        HideAll();
+        _hud.Visible = true;
+        _pause.Visible = true;
+        _pauseQuitButton.Text = Campaign.InRun ? "Abandon Stop (lose the haul)" : "Quit to Title";
+        FocusFirstButton(_pause);
+    }
+
+    public void ShowGameOver(bool won, float time, int level, int kills, Campaign.Haul haul = null)
     {
         HideAll();
         _gameOver.Visible = true;
@@ -415,6 +456,16 @@ public partial class GameUI : CanvasLayer
         _gameOverTitle.AddThemeColorOverride("font_color", won ? UiTheme.GoldText : UiTheme.Blood);
         int t = (int)time;
         _gameOverStats.Text = $"Survived {t / 60:00}:{t % 60:00}\nReached level {level}\nZombies put down: {kills}";
+        if (haul != null)
+        {
+            _gameOverStats.Text += haul.Survived
+                ? $"\n\n{haul.Town} {(haul.FirstClear ? "is cleared!" : "is quiet again.")}\nBrought back to the train:\n" +
+                  $"{haul.Coal} coal   {haul.Salvage} salvage   ${haul.Silver} silver" +
+                  (haul.CoalLostToFullTender > 0 ? $"\n({haul.CoalLostToFullTender} coal left behind: the tender is full)" : "")
+                : $"\n\nThe haul from {haul.Town} is lost.\nYour crew drags you back to the train.";
+        }
+        _toTrainButton.Visible = haul != null;
+        _rideAgainButton.Visible = haul == null;
         FocusFirstButton(_gameOver);
     }
 
@@ -424,6 +475,7 @@ public partial class GameUI : CanvasLayer
         if (_shop != null) _shop.Visible = false;
         if (_options != null) _options.Visible = false;
         if (_almanac != null) _almanac.Visible = false;
+        if (_hub != null) _hub.Visible = false;
     }
 
     // ---------- Helpers ----------

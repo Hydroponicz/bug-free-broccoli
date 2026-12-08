@@ -25,7 +25,7 @@ public partial class AlmanacMenu : Control
 
     private readonly Dictionary<string, List<Entry>> _tabs = new();
     private string _tab;
-    private HBoxContainer _tabBar;
+    private HFlowContainer _tabBar; // wraps onto two rows when there are many tabs
     private VBoxContainer _list;
     private RichTextLabel _details;
     private Label _title, _tag;
@@ -61,8 +61,9 @@ public partial class AlmanacMenu : Control
         back.Pressed += Close;
         top.AddChild(back);
 
-        _tabBar = new HBoxContainer();
-        _tabBar.AddThemeConstantOverride("separation", 8);
+        _tabBar = new HFlowContainer();
+        _tabBar.AddThemeConstantOverride("h_separation", 8);
+        _tabBar.AddThemeConstantOverride("v_separation", 6);
         root.AddChild(_tabBar);
 
         var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
@@ -247,11 +248,48 @@ public partial class AlmanacMenu : Control
                 new[] { new Test("Open Doc's shop", $"money 200; trader here; restock {w.Id}; shop") }));
         }
 
+        // Crew (CharacterDef.All)
+        foreach (var ch in CharacterDef.All)
+        {
+            var town = ch.RecruitTown != null ? TownDef.Find(ch.RecruitTown)?.Name : null;
+            string body = $"{ch.Bio}\n\n{Gold("On a stop")}: {ch.RunText}\n{Gold("Left on the train")}: {ch.TrainText}\n\n" +
+                          $"{Gold("Hire")}: {(ch.HireCost == 0 && town == null ? "with you from the start" : $"${ch.HireCost}" + (town != null ? $", after clearing {town}" : ""))}\n" +
+                          Dim($"Console key: {Cmd(ch.Id)}   e.g. {Cmd($"rider {ch.Id}")}");
+            var look = ch;
+            Add("Crew", new Entry(ch.Name, ch.Title, body, n => BuildCharacter(n, look),
+                new[] { new Test("Ride out as them", $"rider {ch.Id}; stop") }));
+        }
+
+        // Towns (TownDef.All)
+        foreach (var t in TownDef.All)
+        {
+            var links = string.Join(", ", TownDef.Neighbours(t.Id).Select(x => $"{x.Town?.Name} ({x.Coal} coal)"));
+            string body = $"{t.Blurb}\n\n{Gold("Danger")}: {t.Danger}/5   {Gold("Till dawn")}: {t.RunMinutes:0} min\n{t.KindText}\n" +
+                          $"{Gold("Reward")}: {t.Coal} coal, {t.Salvage} salvage (before bonuses)\n{Gold("Tracks to")}: {links}\n\n" +
+                          Dim($"Console key: {Cmd(t.Id)}   e.g. {Cmd($"travel {t.Id}")}");
+            var town = t;
+            Add("Towns", new Entry(t.Name, $"Danger {t.Danger}", body, n => BuildTownIcon(n, town),
+                new[] { new Test("Fight here", $"travel {t.Id}; stop") }));
+        }
+
+        // Train cars (TrainCarDef.All)
+        foreach (var car in TrainCarDef.All)
+        {
+            var levels = string.Join("\n", Enumerable.Range(1, car.MaxLevel).Select(l =>
+                $"  {Gold($"Lv {l}")}  {car.LevelText(l)}   {Dim(l - 1 < car.Costs.Length ? $"(${car.Costs[l - 1].Silver}, {car.Costs[l - 1].Salvage} salvage)" : "")}"));
+            string body = $"{car.Description}\n\n{Gold("Starts at")}: level {car.StartLevel}\n\n[b]Levels[/b]\n{levels}\n\n" +
+                          Dim($"Console key: {Cmd(car.Id)}   e.g. {Cmd($"upgrade {car.Id} max")}");
+            Add("Train", new Entry(car.Name, "Train car", body, TrainModel.Build,
+                new[] { new Test("Max it & see the train", $"upgrade {car.Id} max; train") }));
+        }
+
         // Pickups (listed by hand)
         AddPickup(PickupKind.Nugget, "Gold Nugget", "Dropped by every zombie. Gives experience. Big orange nuggets are worth more. Nuggets merge when there are too many.", "nugget");
         AddPickup(PickupKind.Dollar, "Silver Dollar", "Dropped now and then (bosses and miners drop more). Spend them at Doc's wagon.", "dollar");
         AddPickup(PickupKind.Whiskey, "Whiskey Bottle", "Rare drop. Heals some health.", "whiskey");
-        AddPickup(PickupKind.Horseshoe, "Lucky Horseshoe", "Rare drop. Pulls every nugget and dollar on the map to you.", "horseshoe");
+        AddPickup(PickupKind.Horseshoe, "Lucky Horseshoe", "Rare drop. Pulls every nugget, dollar, coal lump and salvage crate on the map to you.", "horseshoe");
+        AddPickup(PickupKind.Coal, "Coal Lump", "Train stops only. Zombies (miners most of all) drop coal for the train's tender. Banked only if you survive.", "coal");
+        AddPickup(PickupKind.Salvage, "Salvage Crate", "Train stops only. Parts and planks for upgrading the train. Miners and the Undertaker carry them. Banked only if you survive.", "salvage");
 
         // Events & places (listed by hand)
         Add("Events", new Entry("The Horde", "Event", "Every minute a ring of zombies rises around you. It gets thicker as the night goes on.\n\n" + Dim($"Console: {Cmd("horde")}"),
@@ -294,6 +332,27 @@ public partial class AlmanacMenu : Control
     };
 
     // ---------- Simple preview models ----------
+    private static void BuildCharacter(Node3D n, CharacterDef c)
+    {
+        Art.Box(n, new Vector3(0.22f, 0.8f, 0.24f), c.Pants, new Vector3(-0.15f, 0.4f, 0));
+        Art.Box(n, new Vector3(0.22f, 0.8f, 0.24f), c.Pants, new Vector3(0.15f, 0.4f, 0));
+        Art.Box(n, new Vector3(0.62f, 0.75f, 0.36f), c.Coat, new Vector3(0, 1.17f, 0));
+        Art.Box(n, new Vector3(0.3f, 0.55f, 0.02f), c.Shirt, new Vector3(0, 1.25f, 0.19f));
+        Art.Box(n, new Vector3(0.16f, 0.6f, 0.16f), c.Coat, new Vector3(-0.4f, 1.15f, 0.05f));
+        Art.Box(n, new Vector3(0.16f, 0.6f, 0.16f), c.Coat, new Vector3(0.4f, 1.15f, 0.05f));
+        Art.Sphere(n, 0.2f, c.Skin, new Vector3(0, 1.74f, 0));
+        Art.Hat(n, new Vector3(0, 1.88f, 0), c.HatColor, 1f, new Vector3(-6, 0, 0));
+    }
+
+    private static void BuildTownIcon(Node3D n, TownDef t)
+    {
+        var wall = t.Kind switch { TownKind.Fort => new Color(0.4f, 0.35f, 0.3f), TownKind.Ghost => new Color(0.5f, 0.5f, 0.48f), _ => Art.Wood };
+        for (int i = 0; i < Mathf.Clamp(t.Danger + 1, 2, 5); i++)
+            Art.Box(n, new Vector3(0.8f, 0.6f + (i % 2) * 0.35f, 0.7f), wall, new Vector3((i - 2) * 0.9f, 0.4f, (i % 2) * 0.4f));
+        if (t.Kind is TownKind.Mining) Art.Box(n, new Vector3(0.3f, 1.6f, 0.3f), Art.WoodDark, new Vector3(1.6f, 0.8f, -0.6f));
+        if (t.Kind is TownKind.CoalDepot) Art.Box(n, new Vector3(0.9f, 0.4f, 0.9f), new Color(0.08f, 0.08f, 0.09f), new Vector3(1.6f, 0.2f, -0.6f));
+    }
+
     /// <summary>A stable colour per id (string.GetHashCode changes every launch).</summary>
     private static float Hue(string id)
     {

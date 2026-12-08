@@ -21,14 +21,16 @@ public partial class PickupManager : Node3D
     public void MagnetizeAll()
     {
         foreach (var p in _pickups)
-            if (p.Kind is PickupKind.Nugget or PickupKind.Dollar) p.Magnetized = true;
+            if (p.Kind is PickupKind.Nugget or PickupKind.Dollar or PickupKind.Coal or PickupKind.Salvage) p.Magnetized = true;
     }
 
     public void DropFrom(Enemy e)
     {
         var pos = e.GlobalPosition;
         SpawnNugget(pos, e.Def.Xp);
-        if (_rng.Randf() < e.Def.DollarChance)
+        DropHaul(e, pos);
+        float silverChance = e.Def.DollarChance * (Player.LuckySilver ? 1.5f : 1f) * (Campaign.RunTown?.Kind == TownKind.Boomtown ? 1.6f : 1f);
+        if (_rng.Randf() < silverChance)
         {
             // Bosses scatter a pile of coins; regular zombies drop one coin worth Def.Dollars.
             int coins = e.Def.IsBoss ? 8 : 1;
@@ -49,6 +51,22 @@ public partial class PickupManager : Node3D
         float roll = _rng.Randf();
         if (roll < 0.012f) Spawn(PickupKind.Whiskey, pos + new Vector3(0.6f, 0, 0), 25);
         else if (roll < 0.016f) Spawn(PickupKind.Horseshoe, pos + new Vector3(0.6f, 0, 0), 0);
+    }
+
+    /// <summary>On train stops zombies also drop coal and salvage for the train.</summary>
+    private void DropHaul(Enemy e, Vector3 pos)
+    {
+        if (!Campaign.InRun) return;
+        Vector3 Jitter() => pos + new Vector3(_rng.RandfRange(-1.2f, 1.2f), 0, _rng.RandfRange(-1.2f, 1.2f));
+        if (e.Def.IsBoss)
+        {
+            for (int i = 0; i < 4; i++) Spawn(PickupKind.Salvage, Jitter(), 2);
+            for (int i = 0; i < 4; i++) Spawn(PickupKind.Coal, Jitter(), 2);
+            return;
+        }
+        bool big = e.Def.Height > 2f;
+        if (_rng.Randf() < (big ? 0.25f : 0.04f)) Spawn(PickupKind.Coal, Jitter(), big ? 2 : 1);
+        if (_rng.Randf() < (big ? 0.12f : 0.015f)) Spawn(PickupKind.Salvage, Jitter(), 1);
     }
 
     public void SpawnNugget(Vector3 pos, float value)
@@ -115,6 +133,14 @@ public partial class PickupManager : Node3D
                 Player.Heal(p.Value);
                 Sfx.At("whiskey", Player.GlobalPosition);
                 DamageNumber.Spawn(this, Player.GlobalPosition + new Vector3(0, 2.5f, 0), p.Value, false);
+                break;
+            case PickupKind.Coal:
+                Player.RunCoal += Mathf.RoundToInt(p.Value);
+                Sfx.At("nugget", Player.GlobalPosition, 2f, 0.55f);
+                break;
+            case PickupKind.Salvage:
+                Player.RunSalvage += Mathf.RoundToInt(p.Value);
+                Sfx.At("coin", Player.GlobalPosition, 0f, 0.7f);
                 break;
             case PickupKind.Horseshoe:
                 MagnetizeAll();
