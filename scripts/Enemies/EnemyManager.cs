@@ -20,6 +20,7 @@ public partial class EnemyManager : Node3D
     /// <summary>Lingering ragdoll corpses (see Corpse / Settings).</summary>
     public CorpseManager Corpses { get; private set; }
     private float _flowTimer;
+    private float _groanTimer = 2f;
     public event Action<Enemy> EnemyKilled;
 
     private readonly Dictionary<long, List<Enemy>> _grid = new();
@@ -75,6 +76,16 @@ public partial class EnemyManager : Node3D
     {
         float dt = (float)delta;
         if (Player == null) return;
+
+        // Now and then a zombie near you groans.
+        _groanTimer -= dt;
+        if (_groanTimer <= 0f && Enemies.Count > 0)
+        {
+            _groanTimer = (float)GD.RandRange(0.7, 2.2) * Mathf.Lerp(1.6f, 0.6f, Mathf.Clamp(Enemies.Count / 60f, 0f, 1f));
+            var e = Enemies[GD.RandRange(0, Enemies.Count - 1)];
+            if (!e.IsDead && e.Def != EnemyDef.Coyote && e.GlobalPosition.DistanceSquaredTo(Player.GlobalPosition) < 30f * 30f)
+                Sfx.At("zombie_groan", e.GlobalPosition + new Vector3(0, e.Def.Height * 0.85f, 0), 0f, e.Def.IsBoss ? 0.6f : e.Def.Height > 2f ? 0.8f : 1f);
+        }
 
         _flowTimer -= dt;
         if (Flow != null && _flowTimer <= 0f)

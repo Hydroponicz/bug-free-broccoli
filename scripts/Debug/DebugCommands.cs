@@ -49,6 +49,7 @@ public static class DebugCommands
         ("Speed x3", "timescale 3"),
         ("Stats overlay", "overlay"),
         ("Almanac", "almanac"),
+        ("Mute sound", "sound mute"),
         ("Options", "options"),
         ("Restart run", "restart"),
     };
@@ -499,6 +500,39 @@ public static class DebugCommands
                 }
                 return Ok($"Dropped {n} x {kind}");
             },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "sound", Category = "Run & World", Usage = "[list|play <name>|mute|stats]",
+            Description = "Sound effects (CC0, see assets/LICENSES.md). 'play' at your position, 'mute' toggles all game sounds, 'stats' shows how many played / were rate-limited.",
+            Suggest = i => i == 0 ? new[] { "list", "play", "mute", "stats" } : i == 1 ? Sfx.Catalog.Keys : null,
+            Run = a =>
+            {
+                switch (Arg(a, 0, "list").ToLowerInvariant())
+                {
+                    case "play":
+                        var name = Arg(a, 1, "");
+                        if (!Sfx.Catalog.ContainsKey(name)) return Err("Unknown sound. Try 'sound list'.");
+                        if (Sfx.Catalog[name].Bus == Sfx.BusSfx) Sfx.At(name, m.Player.ChestPosition + m.Player.ModelForward * 2f);
+                        else Sfx.Ui(name);
+                        return Ok($"Playing {name}");
+                    case "mute":
+                        Sfx.Muted = !Sfx.Muted;
+                        m.Sound?.SetAmbience(!Sfx.Muted);
+                        return Ok($"Sound {(Sfx.Muted ? "MUTED" : "on")}");
+                    case "stats":
+                        return Ok($"Played {Sfx.PlayedCount}, rate-limited {Sfx.SkippedCount}, 3D voices busy {m.Sound?.Busy3D ?? 0}, ambience {(m.Sound?.AmbienceOn == true ? "on" : "off")}");
+                    default:
+                        return string.Join("\n", Sfx.Catalog.Select(kv =>
+                            $"  [color={DebugConsole.CCmd}]{kv.Key}[/color] {Dim($"{kv.Value.What}  ({kv.Value.Bus}{(kv.Value.Variants > 0 ? $", {kv.Value.Variants} variants" : "")}, {Sfx.Streams(kv.Key).Length} loaded)")}"));
+                }
+            },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "ambience", Category = "Run & World", Usage = "[on|off]", Description = "Night ambience (crickets + wind).",
+            Suggest = i => i == 0 ? new[] { "on", "off" } : null,
+            Run = a => { bool on = OnOff(Arg(a, 0)) ?? !(m.Sound?.AmbienceOn ?? false); m.Sound?.SetAmbience(on); return Ok($"Ambience {(on ? "on" : "off")}"); },
         });
         c.Add(new DebugCommand { Name = "almanac", Category = "Run & World", Description = "Open the Almanac (everything in the game, with Test buttons).", Run = _ => { m.DebugOpenMenu(true); return Ok("Almanac open (close the console to use it)."); } });
         c.Add(new DebugCommand

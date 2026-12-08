@@ -19,8 +19,11 @@ public static class Settings
     // Video
     public static bool Fullscreen;
     public static bool VSync = true;
-    // Audio (no sounds yet, but the bus is ready)
+    // Audio: Master plus the SFX / UI / Ambience buses (see Sfx)
     public static float MasterVolume = 0.8f;
+    public static float EffectsVolume = 1f;
+    public static float MenuVolume = 0.8f;
+    public static float AmbienceVolume = 0.6f;
     // Gameplay / feedback
     public static bool DamageNumbers = true;
     public static HealthBarMode HealthBars = HealthBarMode.OnDamage;
@@ -44,6 +47,9 @@ public static class Settings
             Fullscreen = (bool)cfg.GetValue("video", "fullscreen", Fullscreen);
             VSync = (bool)cfg.GetValue("video", "vsync", VSync);
             MasterVolume = (float)cfg.GetValue("audio", "master_volume", MasterVolume);
+            EffectsVolume = (float)cfg.GetValue("audio", "effects_volume", EffectsVolume);
+            MenuVolume = (float)cfg.GetValue("audio", "menu_volume", MenuVolume);
+            AmbienceVolume = (float)cfg.GetValue("audio", "ambience_volume", AmbienceVolume);
             DamageNumbers = (bool)cfg.GetValue("gameplay", "damage_numbers", DamageNumbers);
             HealthBars = (HealthBarMode)(int)cfg.GetValue("gameplay", "health_bars", (int)HealthBars);
             Ragdolls = (bool)cfg.GetValue("corpses", "ragdolls", Ragdolls);
@@ -61,6 +67,9 @@ public static class Settings
         cfg.SetValue("video", "fullscreen", Fullscreen);
         cfg.SetValue("video", "vsync", VSync);
         cfg.SetValue("audio", "master_volume", MasterVolume);
+        cfg.SetValue("audio", "effects_volume", EffectsVolume);
+        cfg.SetValue("audio", "menu_volume", MenuVolume);
+        cfg.SetValue("audio", "ambience_volume", AmbienceVolume);
         cfg.SetValue("gameplay", "damage_numbers", DamageNumbers);
         cfg.SetValue("gameplay", "health_bars", (int)HealthBars);
         cfg.SetValue("corpses", "ragdolls", Ragdolls);
@@ -88,8 +97,11 @@ public static class Settings
             DisplayServer.WindowSetMode(wantMode);
         DisplayServer.WindowSetVsyncMode(VSync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
 
-        int bus = AudioServer.GetBusIndex("Master");
-        if (bus >= 0) AudioServer.SetBusVolumeDb(bus, Mathf.LinearToDb(Mathf.Max(MasterVolume, 0.0001f)));
+        Sfx.EnsureBuses();
+        Sfx.SetBusVolume("Master", MasterVolume);
+        Sfx.SetBusVolume(Sfx.BusSfx, EffectsVolume);
+        Sfx.SetBusVolume(Sfx.BusUi, MenuVolume);
+        Sfx.SetBusVolume(Sfx.BusAmbience, AmbienceVolume);
 
         Changed?.Invoke();
     }
@@ -97,6 +109,7 @@ public static class Settings
     public static void ResetToDefaults()
     {
         MouseSensitivity = 1f; InvertY = false; Fullscreen = false; VSync = true; MasterVolume = 0.8f;
+        EffectsVolume = 1f; MenuVolume = 0.8f; AmbienceVolume = 0.6f;
         DamageNumbers = true; HealthBars = HealthBarMode.OnDamage;
         Ragdolls = true; CorpseLifetime = 30f; MaxCorpses = 60;
         ApplyAndSave();

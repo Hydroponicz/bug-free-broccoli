@@ -83,6 +83,8 @@ command, and it's printed in the console when you click it, so you pick up the c
 | `healthbars [hit\|always\|off\|cycle]` | Zombie health bars. `hit` (default) = show when damaged, fade 5 s after the last hit |
 | `corpses [on\|off\|clear\|life <s>\|max <n>\|info]` | Ragdoll corpses: toggle, sink them all, how long they linger (`life 0` = forever), how many stay |
 | `drop <nugget\|dollar\|whiskey\|horseshoe> [count]` | Drop pickups in a ring around you |
+| `sound [list\|play <name>\|mute\|stats]` | Sound effects: list them all, play one (Tab-completes names), mute everything, or see how many played / were rate-limited |
+| `ambience [on\|off]` | Night crickets + wind loop |
 | `almanac` | Open the Almanac (everything in the game, with Test buttons) |
 | `options [reset]` | Open the Options menu, or reset every option to its default |
 | `start` | Start a run from the title screen |
@@ -110,6 +112,7 @@ the console, so new ones show up automatically. Pickups, events and places are l
 - **Hunt for zombies stuck behind buildings:** `xray labels`
 - **Watch the quick-draw:** `spawning off; give revolver; perk bandolier 2; spawn cowpoke 5; timescale 0.2`
 - **Ragdoll pile-up:** `corpses life 0; corpses max 200; give all; maxweapons; horde`
+- **Sound check:** `sound list`, then `sound play explosion`, `sound play boss_roar`... and `sound stats` during a big fight
 - **Health bars:** `healthbars always` to see every bar; `healthbars hit` for the normal fade-after-5-s
 - **Performance test:** `god; maxzombies 600; spawn cowpoke 500` then press **F3**
 

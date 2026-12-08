@@ -43,7 +43,8 @@ All art is placeholder geometry built in code, so you don't need to import any a
 - **Zombie health bars** (shown when hurt), **ragdoll corpses** that linger, and the Peacemaker **quick-draw** animation.
 - **Main menu** with the **Almanac** (browse everything in the game, with 3D previews and test buttons) and **Options** (saved).
 - HUD, level-up, pause and game-over screens. The game auto-pauses when the window loses focus.
-- Textures are CC0 (Poly Haven), free for commercial use: see `assets/LICENSES.md`.
+- **Sound**: CC0 sound effects from Freesound and a night ambience, with separate volume sliders.
+- Textures (Poly Haven) and sounds (Freesound) are CC0, free for commercial use: see `assets/LICENSES.md`.
 
 ## Project layout
 

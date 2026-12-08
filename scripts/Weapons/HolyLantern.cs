@@ -38,6 +38,7 @@ public partial class HolyLantern : Weapon
         Art.Glow(_lantern, 0.12f, Art.HolyGlow, Vector3.Zero, 6f);
         _light = new OmniLight3D { LightColor = Art.HolyGlow, LightEnergy = 2f, OmniRange = 6f };
         _lantern.AddChild(_light);
+        Sfx.Ui("lantern_chime");
 
         _ring = Art.Add(this, Art.CylMesh(1f, 1f, 0.02f, 32), Art.Mat(new Color(1f, 0.9f, 0.5f, 0.18f)), new Vector3(0, 0.05f, 0), null, null, false);
     }
@@ -56,6 +57,7 @@ public partial class HolyLantern : Weapon
         Enemies.Query(Player.GlobalPosition, Radius, _scratch);
         foreach (var e in _scratch)
             if (!e.IsRising) Enemies.Damage(e, Dmg(Damage), e.GlobalPosition - Player.GlobalPosition, 1.5f);
+        if (_scratch.Count > 0) Sfx.At("lantern_sizzle", _scratch[0].GlobalPosition + Vector3.Up);
         return true;
     }
 }

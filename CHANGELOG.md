@@ -22,7 +22,14 @@
 - **Peacemaker quick-draw:** the revolver sits in a hip holster. Each volley he draws, aims and fires every shot with recoil,
   fans the hammer with his free left hand when firing 2+ bullets, then spins it back into the holster. All of it speeds up
   with fire-rate upgrades.
-- **Debug:** `healthbars`, `corpses`, `drop`, `quickdraw`, `almanac`, `options`, `paths`, `goto`, `textures`; corpse/health-bar
+- **Sound effects:** 39 CC0 sound files from Freesound (credits in `assets/LICENSES.md`): gunshots, scattergun, dynamite
+  throw/fuse/blast, holy sizzle, zombie hits/groans/deaths, coyote yelps, corpse thuds, the Undertaker's roar, horde
+  rising, nuggets, coins, whiskey, horseshoe, level-up, hurt/death, Doc's horses and rolling wagon, cash register,
+  menu clicks, plus a night ambience of crickets and wind. Busy sounds are rate-limited. Options has separate volumes
+  for Effects, Menus and Night ambience.
+- **Ragdolls fixed:** corpses get a collision box fitted to their model and slump or roll onto their side instead of
+  spinning through the air (coyotes especially).
+- **Debug:** `sound`, `ambience`, `healthbars`, `corpses`, `drop`, `quickdraw`, `almanac`, `options`, `paths`, `goto`, `textures`; corpse/health-bar
   info in F3; new quick actions.
 - **Debug:** `xray` (see zombies through walls, colour-coded, optional HP labels), `money`, `trader`, `shop`,
   `restock`, `list wares`, new quick actions, trader and money info in the F3 overlay.

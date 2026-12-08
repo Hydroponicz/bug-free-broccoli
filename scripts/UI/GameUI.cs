@@ -37,6 +37,8 @@ public partial class GameUI : CanvasLayer
     public override void _Ready()
     {
         ProcessMode = ProcessModeEnum.Always;
+        // Every button anywhere (menus, shop, Almanac, debug console) clicks.
+        GetTree().NodeAdded += OnNodeAdded;
         _root = new Control { Theme = UiTheme.Build(), MouseFilter = Control.MouseFilterEnum.Ignore };
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
@@ -57,6 +59,13 @@ public partial class GameUI : CanvasLayer
         _almanac.TestRequested += cmd => { _almanac.Visible = false; TestRequested?.Invoke(cmd); };
         _root.AddChild(_almanac);
         HideAll();
+    }
+
+    public override void _ExitTree() => GetTree().NodeAdded -= OnNodeAdded;
+
+    private static void OnNodeAdded(Node n)
+    {
+        if (n is BaseButton b) b.Pressed += () => Sfx.Ui("ui_click");
     }
 
     // ---------- HUD ----------

@@ -29,6 +29,7 @@ public partial class Main : Node3D
     private TraderManager _traders;
     private GameUI _ui;
     private DebugConsole _console;
+    private SfxPlayer _sfx;
     private static string _pendingTest; // Almanac "Test it" commands to run once the next run starts
     private readonly RandomNumberGenerator _rng = new();
 
@@ -49,6 +50,7 @@ public partial class Main : Node3D
     public Arena Arena => _arena;
     public Node3D World => _world;
     public GameUI UI => _ui;
+    public SfxPlayer Sound => _sfx;
     public float RunTime => _runTime;
     public int Kills => _kills;
     public string StateName => _state.ToString();
@@ -84,6 +86,10 @@ public partial class Main : Node3D
 
         _world = new Node3D { Name = "World", ProcessMode = ProcessModeEnum.Pausable };
         AddChild(_world);
+
+        _sfx = new SfxPlayer { Name = "Sfx" };
+        _sfx.Init(_world);
+        AddChild(_sfx);
 
         _arena = new Arena { Name = "Arena" };
         _world.AddChild(_arena);
@@ -319,6 +325,7 @@ public partial class Main : Node3D
         GetTree().Paused = true;
         Input.MouseMode = Input.MouseModeEnum.Visible;
         _ui.ShowLevelUp(UpgradeDatabase.Roll(_player, _enemies, _world, _rng));
+        Sfx.Ui("level_up");
         if (_smokeTest) CallDeferred(MethodName.SmokePick);
     }
 

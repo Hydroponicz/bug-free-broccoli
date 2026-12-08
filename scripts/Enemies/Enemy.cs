@@ -183,6 +183,7 @@ public partial class Enemy : Node3D
             Die();
             return true;
         }
+        Sfx.At("zombie_hit", GlobalPosition + new Vector3(0, Def.Height * 0.6f, 0));
         return false;
     }
 
@@ -190,6 +191,10 @@ public partial class Enemy : Node3D
     {
         IsDead = true;
         _bar.Visible = false;
+        var mouth = GlobalPosition + new Vector3(0, Def.Height * 0.8f, 0);
+        if (Def.IsBoss) Sfx.At("boss_roar", mouth, 0f, 0.8f);
+        else if (Def == EnemyDef.Coyote) Sfx.At("coyote_yelp", mouth);
+        else Sfx.At("zombie_death", mouth);
         if (_xrayLabel != null) { _xrayLabel.QueueFree(); _xrayLabel = null; }
 
         // Ragdoll: hand the model to a tumbling corpse that lingers (Options → Corpses).

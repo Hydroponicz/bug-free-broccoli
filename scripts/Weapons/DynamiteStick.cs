@@ -41,6 +41,7 @@ public partial class DynamiteStick : Node3D
         foreach (var e in _scratch)
             _enemies.Damage(e, _damage, e.GlobalPosition - GlobalPosition, 9f);
         Fx.Burst(GetParent<Node3D>(), GlobalPosition, _radius, new Color(1f, 0.55f, 0.15f, 0.7f));
+        Sfx.At("explosion", GlobalPosition);
         QueueFree();
     }
 }

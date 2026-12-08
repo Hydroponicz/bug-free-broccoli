@@ -17,6 +17,10 @@ Godot 4.7.2 (.NET / C#) Western zombie survivors-like, aimed at a Steam release.
 - The Almanac (`scripts/UI/AlmanacMenu.cs`) reads the same registries as the console. Hand-listed pickups, events and places go in `BuildEntries()`.
   Give new weapons a `Preview` builder in `UpgradeDatabase.WeaponFactories` and new zombies a `Description`.
 
+## Audio
+- Every sound is registered in `Sfx.Catalog` (`scripts/Core/Sfx.cs`); files go in `assets/sounds/` as `.ogg`.
+- Only use CC0 (or similarly unconditional) sounds, and add a row to `assets/LICENSES.md`.
+
 ## Code conventions
 - All gameplay is built in code from `scenes/Main.tscn` → `scripts/Core/Main.cs`. Placeholder art comes from `Art.cs`.
 - Keep one Godot class per file, named after the file.

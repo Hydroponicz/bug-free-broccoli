@@ -201,6 +201,7 @@ public partial class Player : CharacterBody3D
         Health -= amount;
         _iframes = 0.5f;
         Damaged?.Invoke(amount);
+        if (Health > 0f) Sfx.At("player_hurt", ChestPosition);
         if (Health <= 0f)
         {
             Health = 0f;
@@ -208,6 +209,7 @@ public partial class Player : CharacterBody3D
             _model.Visible = true;
             _model.RotationDegrees = new Vector3(-90, _model.RotationDegrees.Y, 0);
             _model.Position = new Vector3(0, 0.25f, 0);
+            Sfx.At("player_death", ChestPosition);
             Died?.Invoke();
         }
     }

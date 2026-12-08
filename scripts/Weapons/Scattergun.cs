@@ -53,6 +53,7 @@ public partial class Scattergun : Weapon
             SpawnBullet(from, dir, Rng.RandfRange(26f, 32f), Dmg(Damage), 0.38f * Area, 0, 7f, new Color(1f, 0.6f, 0.3f), 0.7f);
         }
         Fx.MuzzleFlash(World, from, new Color(1f, 0.65f, 0.3f), 1.6f);
+        Sfx.At("scattergun", from);
         return true;
     }
 }

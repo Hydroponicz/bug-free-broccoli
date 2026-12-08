@@ -155,6 +155,7 @@ public partial class Revolver : Weapon
         var from = MuzzlePoint;
         SpawnBullet(from, aim - from, 40f, Dmg(Damage), 0.9f, Pierce, 2.5f, new Color(1f, 0.85f, 0.4f));
         Fx.MuzzleFlash(World, from, new Color(1f, 0.8f, 0.4f));
+        Sfx.At("revolver_shot", from);
     }
 
     // ---------------------------------------------------------------- animation
@@ -189,7 +190,7 @@ public partial class Revolver : Weapon
                 }
                 else
                 {
-                    if (!_grabbed) MoveGun(arm.Hand, true);
+                    if (!_grabbed) { MoveGun(arm.Hand, true); Sfx.At("gun_draw", arm.Hand.GlobalPosition); }
                     // Clear leather and come up on target
                     float t = Ease((_poseT - GrabAt) / (1f - GrabAt));
                     var aim = ArmMount.PointingAlong(_aimPoint - arm.GlobalPosition, Vector3.Up);
@@ -215,6 +216,7 @@ public partial class Revolver : Weapon
                     {
                         _pose = Pose.Holstering;
                         _poseT = 0f;
+                        Sfx.At("gun_spin_holster", arm.Hand.GlobalPosition);
                         _armFrom = arm.GlobalQuat;
                     }
                 }

@@ -147,6 +147,7 @@ public partial class ShopMenu : Control
         }
         _ctx.Player.Spend(item.Price);
         item.Sold = true;
+        Sfx.Ui("cash_register");
         _pendingWeaponItem = null;
         Say(item.Apply(_ctx, weapon), true);
         Refresh();

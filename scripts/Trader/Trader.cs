@@ -39,6 +39,7 @@ public partial class Trader : Node3D
     private StaticBody3D _body;
     private float _anim, _dustTimer;
     private readonly List<ObstacleMap.Obstacle> _obstacles = new();
+    private AudioStreamPlayer3D _rolling;
 
     public void Setup(Arena arena, Vector3 from, Vector3 park, Vector3 exit, int visit)
     {
@@ -60,6 +61,9 @@ public partial class Trader : Node3D
     public override void _Ready()
     {
         BuildModel();
+        _rolling = new AudioStreamPlayer3D { Stream = Sfx.Loop("wagon_loop"), Bus = Sfx.BusSfx, VolumeDb = Sfx.Catalog["wagon_loop"].VolumeDb, UnitSize = 10f, MaxDistance = 80f };
+        AddChild(_rolling);
+        if (!Sfx.Muted && _rolling.Stream != null && State != Phase.Parked) _rolling.Play();
         GlobalPosition = _from;
         FaceToward(_park - _from);
         if (XRay.Enabled) SetXray(true);
@@ -112,6 +116,8 @@ public partial class Trader : Node3D
     {
         State = Phase.Parked;
         TimeLeft = StayDuration;
+        _rolling?.Stop();
+        Sfx.At("horse_whinny", GlobalPosition + new Vector3(0, 1.5f, 0));
         SetSolid(true);
         Parked?.Invoke();
     }
@@ -122,6 +128,8 @@ public partial class Trader : Node3D
         if (State == Phase.Arriving) _park = GlobalPosition;
         State = Phase.Leaving;
         _t = 0f;
+        if (_rolling?.Stream != null && !Sfx.Muted) _rolling.Play();
+        Sfx.At("horse_whinny", GlobalPosition + new Vector3(0, 1.5f, 0), 0f, 1.1f);
         SetSolid(false);
         FaceToward(_exit - _park);
         Announce?.Invoke("DOC PETTIGREW RIDES OFF INTO THE NIGHT");

@@ -52,6 +52,7 @@ public partial class Spawner : Node
         {
             _bossesSpawned++;
             SpawnOne(EnemyDef.Undertaker, minutes, 22f);
+            Sfx.Ui("boss_roar", -2f, 0.75f);
             Announce?.Invoke("THE UNDERTAKER HAS COME FOR YOU");
         }
     }
@@ -101,5 +102,6 @@ public partial class Spawner : Node
             Enemies.Spawn(minutes > 3 && i % 3 == 0 ? EnemyDef.Coyote : EnemyDef.Cowpoke, pos, HpMult(minutes), 1f);
         }
         Announce?.Invoke("THE DEAD ARE RISING!");
+        Sfx.Ui("horde_rise");
     }
 }

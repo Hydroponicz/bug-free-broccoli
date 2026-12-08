@@ -76,7 +76,10 @@ public partial class OptionsMenu : Control
         Toggle("V-Sync", Settings.VSync, x => Settings.VSync = x);
 
         Header("Audio");
-        Slider("Master volume", 0f, 1f, 0.05f, Settings.MasterVolume, x => Settings.MasterVolume = x, x => $"{Mathf.RoundToInt(x * 100)}%");
+        Slider("Master volume", 0f, 1f, 0.05f, Settings.MasterVolume, x => Settings.MasterVolume = x, Percent);
+        Slider("Effects", 0f, 1f, 0.05f, Settings.EffectsVolume, x => Settings.EffectsVolume = x, Percent);
+        Slider("Menus", 0f, 1f, 0.05f, Settings.MenuVolume, x => Settings.MenuVolume = x, Percent);
+        Slider("Night ambience", 0f, 1f, 0.05f, Settings.AmbienceVolume, x => Settings.AmbienceVolume = x, Percent);
 
         Header("Gameplay");
         Toggle("Damage numbers", Settings.DamageNumbers, x => Settings.DamageNumbers = x);
@@ -87,6 +90,8 @@ public partial class OptionsMenu : Control
         Slider("Corpses linger for", 0f, 120f, 5f, Settings.CorpseLifetime, x => Settings.CorpseLifetime = x, x => x <= 0f ? "Forever" : $"{x:0} s");
         Slider("Max corpses", 0f, 200f, 10f, Settings.MaxCorpses, x => Settings.MaxCorpses = Mathf.RoundToInt(x), x => x <= 0f ? "None" : $"{x:0}");
     }
+
+    private static string Percent(float x) => $"{Mathf.RoundToInt(x * 100)}%";
 
     // ---------- Row helpers ----------
     private void Header(string text)
@@ -119,7 +124,7 @@ public partial class OptionsMenu : Control
         var s = new HSlider { MinValue = min, MaxValue = max, Step = step, Value = value, CustomMinimumSize = new Vector2(260, 28), SizeFlagsVertical = SizeFlags.ShrinkCenter };
         var val = UiTheme.Label(format(value), 18, null, HorizontalAlignment.Left);
         val.CustomMinimumSize = new Vector2(90, 0);
-        s.ValueChanged += x => { set((float)x); val.Text = format((float)x); };
+        s.ValueChanged += x => { set((float)x); val.Text = format((float)x); Settings.Apply(); }; // live (volume, sensitivity)
         s.DragEnded += _ => Settings.ApplyAndSave();
         // Keyboard / gamepad changes don't "drag", so save shortly after those too.
         s.ValueChanged += _ => { if (!s.HasFocus() || Input.IsMouseButtonPressed(MouseButton.Left)) return; Settings.ApplyAndSave(); };

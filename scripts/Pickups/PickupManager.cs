@@ -105,16 +105,20 @@ public partial class PickupManager : Node3D
             case PickupKind.Nugget:
                 _nuggetCount--;
                 Player.AddXp(p.Value);
+                Sfx.At("nugget", Player.GlobalPosition, 0f, p.Value >= 5 ? 0.8f : 1f);
                 break;
             case PickupKind.Dollar:
                 Player.AddMoney(Mathf.RoundToInt(p.Value));
+                Sfx.At("coin", Player.GlobalPosition);
                 break;
             case PickupKind.Whiskey:
                 Player.Heal(p.Value);
+                Sfx.At("whiskey", Player.GlobalPosition);
                 DamageNumber.Spawn(this, Player.GlobalPosition + new Vector3(0, 2.5f, 0), p.Value, false);
                 break;
             case PickupKind.Horseshoe:
                 MagnetizeAll();
+                Sfx.Ui("horseshoe");
                 break;
         }
         p.QueueFree();

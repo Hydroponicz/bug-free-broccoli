@@ -39,6 +39,7 @@ public partial class Dynamite : Weapon
             stick.Setup(Enemies, target.GlobalPosition + new Vector3(Rng.RandfRange(-1, 1), 0, Rng.RandfRange(-1, 1)), Dmg(Damage), Radius, 0.75f + i * 0.08f);
             World.AddChild(stick);
             stick.GlobalPosition = Player.LeftArm.Hand.GlobalPosition;
+            if (!any) { Sfx.At("throw", stick.GlobalPosition); Sfx.At("fuse", stick.GlobalPosition); }
             any = true;
         }
         return any;
