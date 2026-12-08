@@ -1,0 +1,118 @@
+using Godot;
+
+namespace GravedustGulch;
+
+/// <summary>
+/// A single zombie. Not a physics body: zombies are moved by EnemyManager each physics frame,
+/// which is much cheaper than hundreds of CharacterBody3Ds and keeps the horde smooth.
+/// </summary>
+public partial class Enemy : Node3D
+{
+    public EnemyDef Def { get; private set; }
+    public float Hp { get; private set; }
+    public float MaxHp { get; private set; }
+    public float Speed { get; private set; }
+    public float Damage { get; private set; }
+    public float Radius => Def.Radius;
+    public bool IsDead { get; private set; }
+    public bool IsRising => _riseTimer > 0f;
+
+    /// <summary>Extra push applied by separation and knockback; decays over time.</summary>
+    public Vector3 Push;
+
+    private Node3D _model;
+    private float _riseTimer;
+    private float _phase;
+    private float _hitPunch;
+    private const float RiseTime = 0.7f;
+
+    public void Setup(EnemyDef def, float hpMult, float speedMult)
+    {
+        Def = def;
+        MaxHp = def.MaxHp * hpMult;
+        Hp = MaxHp;
+        Speed = def.Speed * speedMult;
+        Damage = def.Damage * (1f + (hpMult - 1f) * 0.3f);
+        _phase = GD.Randf() * 10f;
+        _riseTimer = RiseTime;
+
+        _model = new Node3D();
+        AddChild(_model);
+        def.BuildModel(_model);
+        _model.Position = new Vector3(0, -Def.Height, 0);
+    }
+
+    public void Tick(float dt, Player player, Arena arena)
+    {
+        if (IsDead) return;
+        _phase += dt * (Speed * 2.2f);
+
+        if (_riseTimer > 0f)
+        {
+            // Clawing up out of the dirt
+            _riseTimer -= dt;
+            float t = 1f - Mathf.Max(_riseTimer, 0f) / RiseTime;
+            _model.Position = new Vector3(Mathf.Sin(_phase * 6f) * 0.05f, Mathf.Lerp(-Def.Height, 0f, t), 0);
+            return;
+        }
+
+        var toPlayer = player.GlobalPosition - GlobalPosition;
+        toPlayer.Y = 0;
+        float dist = toPlayer.Length();
+        Vector3 dir = dist > 0.001f ? toPlayer / dist : Vector3.Zero;
+
+        var pos = GlobalPosition + (dir * Speed + Push) * dt;
+        Push = Push.Lerp(Vector3.Zero, 1f - Mathf.Exp(-6f * dt));
+        pos = arena.ResolveObstacles(pos, Radius);
+        pos.Y = 0;
+        GlobalPosition = pos;
+
+        if (dir != Vector3.Zero)
+        {
+            float yaw = Mathf.Atan2(dir.X, dir.Z);
+            Rotation = new Vector3(0, Mathf.LerpAngle(Rotation.Y, yaw, 1f - Mathf.Exp(-8f * dt)), 0);
+        }
+
+        // Shambling sway + hit punch
+        _hitPunch = Mathf.Max(0f, _hitPunch - dt * 6f);
+        float s = 1f + _hitPunch * 0.25f;
+        _model.Scale = new Vector3(s, 1f / s, s);
+        _model.Rotation = new Vector3(0, 0, Mathf.Sin(_phase) * (Def.Speed > 4f ? 0.05f : 0.14f));
+        _model.Position = new Vector3(0, Mathf.Abs(Mathf.Sin(_phase)) * 0.06f, 0);
+
+        // Contact damage
+        float reach = Radius + Player.Radius + 0.1f;
+        if (dist < reach && Mathf.Abs(player.GlobalPosition.Y - GlobalPosition.Y) < Def.Height * 0.8f)
+            player.TakeDamage(Damage);
+    }
+
+    /// <summary>Returns true if this hit killed the zombie.</summary>
+    public bool TakeHit(float damage, Vector3 knockDir, float knockback)
+    {
+        if (IsDead) return false;
+        Hp -= damage;
+        _hitPunch = 1f;
+        if (knockback > 0f)
+        {
+            knockDir.Y = 0;
+            Push += knockDir.Normalized() * knockback * (1f - Def.KnockbackResist);
+        }
+        DamageNumber.Spawn(GetParent<Node3D>(), GlobalPosition + new Vector3(0, Def.Height + 0.3f, 0), damage, Def.IsBoss);
+        if (Hp <= 0f)
+        {
+            Die();
+            return true;
+        }
+        return false;
+    }
+
+    private void Die()
+    {
+        IsDead = true;
+        // Sink back into the grave, then free
+        var tw = CreateTween();
+        tw.TweenProperty(_model, "rotation", new Vector3(-1.4f, 0, 0.3f), 0.2f);
+        tw.TweenProperty(_model, "position", new Vector3(0, -Def.Height * 1.1f, 0), 0.5f);
+        tw.TweenCallback(Callable.From(QueueFree));
+    }
+}

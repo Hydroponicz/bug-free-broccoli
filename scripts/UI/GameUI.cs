@@ -1,0 +1,317 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace GravedustGulch;
+
+/// <summary>All 2D UI: HUD, title screen, level-up picker, pause and game-over screens.</summary>
+public partial class GameUI : CanvasLayer
+{
+    public event Action StartPressed;
+    public event Action ResumePressed;
+    public event Action RestartPressed;
+    public event Action TitlePressed;
+    public event Action QuitPressed;
+    public event Action<UpgradeOption> UpgradeChosen;
+
+    private Control _root;
+    private Control _hud, _title, _levelUp, _pause, _gameOver;
+    private ProgressBar _hpBar, _xpBar;
+    private Label _hpLabel, _levelLabel, _timeLabel, _killsLabel, _loadoutLabel, _announce;
+    private ColorRect _damageFlash;
+    private VBoxContainer _choiceBox;
+    private Label _gameOverTitle, _gameOverStats;
+    private List<UpgradeOption> _currentChoices = new();
+    private Tween _announceTween;
+    private bool _choicesArmed;
+
+    public override void _Ready()
+    {
+        ProcessMode = ProcessModeEnum.Always;
+        _root = new Control { Theme = UiTheme.Build(), MouseFilter = Control.MouseFilterEnum.Ignore };
+        _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        AddChild(_root);
+
+        BuildHud();
+        BuildTitle();
+        BuildLevelUp();
+        BuildPause();
+        BuildGameOver();
+        HideAll();
+    }
+
+    // ---------- HUD ----------
+    private void BuildHud()
+    {
+        _hud = FullRect(_root);
+        _hud.MouseFilter = Control.MouseFilterEnum.Ignore;
+
+        _damageFlash = new ColorRect { Color = new Color(0.6f, 0f, 0f, 0f), MouseFilter = Control.MouseFilterEnum.Ignore };
+        _damageFlash.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _hud.AddChild(_damageFlash);
+
+        // XP bar across the top
+        _xpBar = UiTheme.Bar(new Color(1f, 0.75f, 0.2f), new Color(0.1f, 0.07f, 0.05f, 0.8f), 18);
+        _xpBar.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);
+        _xpBar.OffsetLeft = 12; _xpBar.OffsetRight = -12; _xpBar.OffsetTop = 10; _xpBar.OffsetBottom = 28;
+        _hud.AddChild(_xpBar);
+
+        _levelLabel = UiTheme.Label("LV 1", 20, UiTheme.GoldText, HorizontalAlignment.Left);
+        _levelLabel.Position = new Vector2(18, 32);
+        _hud.AddChild(_levelLabel);
+
+        _timeLabel = UiTheme.Label("00:00", 40);
+        _timeLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
+        _timeLabel.OffsetTop = 32; _timeLabel.OffsetLeft = -150; _timeLabel.OffsetRight = 150;
+        _hud.AddChild(_timeLabel);
+
+        var sub = UiTheme.Label("SURVIVE TILL DAWN", 14, new Color(0.85f, 0.75f, 0.6f));
+        sub.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
+        sub.OffsetTop = 80; sub.OffsetLeft = -150; sub.OffsetRight = 150;
+        _hud.AddChild(sub);
+
+        _killsLabel = UiTheme.Label("Kills: 0", 22, null, HorizontalAlignment.Right);
+        _killsLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
+        _killsLabel.OffsetLeft = -260; _killsLabel.OffsetRight = -18; _killsLabel.OffsetTop = 32;
+        _hud.AddChild(_killsLabel);
+
+        _announce = UiTheme.Label("", 42, UiTheme.Blood);
+        _announce.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
+        _announce.OffsetTop = 130; _announce.OffsetLeft = -500; _announce.OffsetRight = 500;
+        _announce.AddThemeConstantOverride("outline_size", 10);
+        _hud.AddChild(_announce);
+
+        // Health bottom-left
+        var hpBox = new VBoxContainer();
+        hpBox.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft);
+        hpBox.OffsetLeft = 18; hpBox.OffsetTop = -80; hpBox.OffsetRight = 380; hpBox.OffsetBottom = -18;
+        _hud.AddChild(hpBox);
+        _hpLabel = UiTheme.Label("HP 100 / 100", 20, null, HorizontalAlignment.Left);
+        hpBox.AddChild(_hpLabel);
+        _hpBar = UiTheme.Bar(new Color(0.75f, 0.12f, 0.08f), new Color(0.1f, 0.05f, 0.04f, 0.85f), 22);
+        hpBox.AddChild(_hpBar);
+
+        // Loadout bottom-right
+        _loadoutLabel = UiTheme.Label("", 18, null, HorizontalAlignment.Right);
+        _loadoutLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomRight);
+        _loadoutLabel.OffsetLeft = -420; _loadoutLabel.OffsetTop = -200; _loadoutLabel.OffsetRight = -18; _loadoutLabel.OffsetBottom = -18;
+        _loadoutLabel.VerticalAlignment = VerticalAlignment.Bottom;
+        _hud.AddChild(_loadoutLabel);
+    }
+
+    public void UpdateHud(Player p, float time, int kills)
+    {
+        _hpBar.Value = p.Health / p.Stats.MaxHealth;
+        _hpLabel.Text = $"HP {Mathf.CeilToInt(p.Health)} / {Mathf.RoundToInt(p.Stats.MaxHealth)}";
+        _xpBar.Value = p.Xp / p.XpToNext;
+        _levelLabel.Text = $"LV {p.Level}";
+        int t = (int)time;
+        _timeLabel.Text = $"{t / 60:00}:{t % 60:00}";
+        _killsLabel.Text = $"Kills: {kills}";
+
+        var lines = new List<string>();
+        foreach (var w in p.Weapons) lines.Add($"{w.DisplayName}  Lv {w.Level}{(w.IsMaxed ? " (MAX)" : "")}");
+        _loadoutLabel.Text = string.Join("\n", lines);
+
+        var c = _damageFlash.Color;
+        c.A = Mathf.Max(0f, c.A - (float)GetProcessDeltaTime() * 1.5f);
+        _damageFlash.Color = c;
+    }
+
+    public void FlashDamage() => _damageFlash.Color = new Color(0.6f, 0f, 0f, 0.35f);
+
+    public void Announce(string text)
+    {
+        _announce.Text = text;
+        _announce.Modulate = Colors.White;
+        _announceTween?.Kill();
+        _announceTween = CreateTween();
+        _announceTween.TweenInterval(2.2);
+        _announceTween.TweenProperty(_announce, "modulate:a", 0f, 0.8f);
+    }
+
+    // ---------- Title ----------
+    private void BuildTitle()
+    {
+        _title = FullRect(_root);
+        _title.AddChild(Dim(0.55f));
+        var center = new CenterContainer();
+        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _title.AddChild(center);
+        var v = new VBoxContainer();
+        v.AddThemeConstantOverride("separation", 14);
+        center.AddChild(v);
+
+        var title = UiTheme.Label("GRAVEDUST GULCH", 72, UiTheme.GoldText);
+        title.AddThemeConstantOverride("outline_size", 14);
+        v.AddChild(title);
+        v.AddChild(UiTheme.Label("The dead won't stay buried. Survive till dawn.", 22));
+        v.AddChild(new Control { CustomMinimumSize = new Vector2(0, 20) });
+        v.AddChild(MakeButton("Ride Out", () => StartPressed?.Invoke()));
+        v.AddChild(MakeButton("Quit", () => QuitPressed?.Invoke()));
+        v.AddChild(new Control { CustomMinimumSize = new Vector2(0, 20) });
+        v.AddChild(UiTheme.Label("WASD / Left Stick: move    Mouse / Right Stick: look\nSpace / A: jump    Esc / Start: pause\nYour weapons fire automatically.", 16, new Color(0.85f, 0.78f, 0.65f)));
+    }
+
+    // ---------- Level up ----------
+    private void BuildLevelUp()
+    {
+        _levelUp = FullRect(_root);
+        _levelUp.AddChild(Dim(0.6f));
+        var center = new CenterContainer();
+        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _levelUp.AddChild(center);
+        var panel = new PanelContainer();
+        center.AddChild(panel);
+        var v = new VBoxContainer();
+        v.AddThemeConstantOverride("separation", 12);
+        panel.AddChild(v);
+        v.AddChild(UiTheme.Label("LEVEL UP!", 44, UiTheme.GoldText));
+        v.AddChild(UiTheme.Label("Pick your reward, partner  (1 / 2 / 3)", 18));
+        _choiceBox = new VBoxContainer();
+        _choiceBox.AddThemeConstantOverride("separation", 10);
+        v.AddChild(_choiceBox);
+    }
+
+    public void ShowLevelUp(List<UpgradeOption> options)
+    {
+        HideAll();
+        _hud.Visible = true;
+        _levelUp.Visible = true;
+        _currentChoices = options;
+        foreach (var child in _choiceBox.GetChildren()) child.QueueFree();
+        Button first = null;
+        for (int i = 0; i < options.Count; i++)
+        {
+            var opt = options[i];
+            var b = MakeButton($"{i + 1}.  [{opt.Tag}]  {opt.Title}\n{opt.Description}", () => Choose(opt));
+            b.CustomMinimumSize = new Vector2(560, 84);
+            b.Alignment = HorizontalAlignment.Left;
+            b.Disabled = true; // brief guard so a held jump/attack key doesn't pick by accident
+            _choiceBox.AddChild(b);
+            first ??= b;
+        }
+        _choicesArmed = false;
+        GetTree().CreateTimer(0.35, processAlways: true).Timeout += () =>
+        {
+            _choicesArmed = true;
+            foreach (var child in _choiceBox.GetChildren())
+                if (child is Button btn && IsInstanceValid(btn) && !btn.IsQueuedForDeletion()) btn.Disabled = false;
+            if (IsInstanceValid(first)) first.GrabFocus();
+        };
+    }
+
+    private void Choose(UpgradeOption opt)
+    {
+        if (!_levelUp.Visible || !_choicesArmed) return;
+        _levelUp.Visible = false;
+        UpgradeChosen?.Invoke(opt);
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (_levelUp.Visible && e is InputEventKey { Pressed: true, Echo: false } key)
+        {
+            int idx = key.PhysicalKeycode switch { Key.Key1 => 0, Key.Key2 => 1, Key.Key3 => 2, _ => -1 };
+            if (idx >= 0 && idx < _currentChoices.Count)
+            {
+                GetViewport().SetInputAsHandled();
+                Choose(_currentChoices[idx]);
+            }
+        }
+    }
+
+    // ---------- Pause ----------
+    private void BuildPause()
+    {
+        _pause = FullRect(_root);
+        _pause.AddChild(Dim(0.5f));
+        var center = new CenterContainer();
+        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _pause.AddChild(center);
+        var panel = new PanelContainer();
+        center.AddChild(panel);
+        var v = new VBoxContainer();
+        v.AddThemeConstantOverride("separation", 12);
+        panel.AddChild(v);
+        v.AddChild(UiTheme.Label("PAUSED", 44, UiTheme.GoldText));
+        v.AddChild(MakeButton("Resume", () => ResumePressed?.Invoke()));
+        v.AddChild(MakeButton("Restart Run", () => RestartPressed?.Invoke()));
+        v.AddChild(MakeButton("Quit to Title", () => TitlePressed?.Invoke()));
+        v.AddChild(MakeButton("Quit Game", () => QuitPressed?.Invoke()));
+    }
+
+    // ---------- Game over ----------
+    private void BuildGameOver()
+    {
+        _gameOver = FullRect(_root);
+        _gameOver.AddChild(Dim(0.65f));
+        var center = new CenterContainer();
+        center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _gameOver.AddChild(center);
+        var panel = new PanelContainer();
+        center.AddChild(panel);
+        var v = new VBoxContainer();
+        v.AddThemeConstantOverride("separation", 12);
+        panel.AddChild(v);
+        _gameOverTitle = UiTheme.Label("", 48, UiTheme.Blood);
+        v.AddChild(_gameOverTitle);
+        _gameOverStats = UiTheme.Label("", 22);
+        v.AddChild(_gameOverStats);
+        v.AddChild(MakeButton("Ride Again", () => RestartPressed?.Invoke()));
+        v.AddChild(MakeButton("Quit to Title", () => TitlePressed?.Invoke()));
+        v.AddChild(MakeButton("Quit Game", () => QuitPressed?.Invoke()));
+    }
+
+    // ---------- Screen switching ----------
+    public void ShowTitle() { HideAll(); _title.Visible = true; FocusFirstButton(_title); }
+    public void ShowHud() { HideAll(); _hud.Visible = true; }
+    public void ShowPause() { HideAll(); _hud.Visible = true; _pause.Visible = true; FocusFirstButton(_pause); }
+
+    public void ShowGameOver(bool won, float time, int level, int kills)
+    {
+        HideAll();
+        _gameOver.Visible = true;
+        _gameOverTitle.Text = won ? "DAWN BREAKS. YOU LIVED." : "PUSHIN' UP DAISIES";
+        _gameOverTitle.AddThemeColorOverride("font_color", won ? UiTheme.GoldText : UiTheme.Blood);
+        int t = (int)time;
+        _gameOverStats.Text = $"Survived {t / 60:00}:{t % 60:00}\nReached level {level}\nZombies put down: {kills}";
+        FocusFirstButton(_gameOver);
+    }
+
+    private void HideAll()
+    {
+        _hud.Visible = _title.Visible = _levelUp.Visible = _pause.Visible = _gameOver.Visible = false;
+    }
+
+    // ---------- Helpers ----------
+    private static Control FullRect(Control parent)
+    {
+        var c = new Control();
+        c.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        parent.AddChild(c);
+        return c;
+    }
+
+    private static ColorRect Dim(float alpha)
+    {
+        var r = new ColorRect { Color = new Color(0.05f, 0.02f, 0.02f, alpha) };
+        r.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        return r;
+    }
+
+    private static Button MakeButton(string text, Action onPressed)
+    {
+        var b = new Button { Text = text, CustomMinimumSize = new Vector2(320, 52) };
+        b.Pressed += onPressed;
+        return b;
+    }
+
+    private static void FocusFirstButton(Node node)
+    {
+        foreach (var child in node.FindChildren("*", "Button", true, false))
+        {
+            if (child is Button b) { b.CallDeferred(Control.MethodName.GrabFocus); return; }
+        }
+    }
+}
