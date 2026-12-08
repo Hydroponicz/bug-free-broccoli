@@ -6,7 +6,7 @@ namespace GravedustGulch;
 public partial class Scattergun : Weapon
 {
     public override string DisplayName => "Scattergun";
-    public override string Description => "Blasts a cone of buckshot. Big knockback.";
+    public override string Description => "Blasts a cone of buckshot at zombies in front of you. Big knockback.";
     protected override float BaseCooldown => 1.7f - Level * 0.08f;
 
     private int Pellets => 5 + Level + Player.Stats.ProjectileBonus * 2;
@@ -36,7 +36,7 @@ public partial class Scattergun : Weapon
 
     protected override bool Fire()
     {
-        var target = Enemies.FindNearestVisible(Player.ChestPosition, 11f * Area);
+        var target = FindTargetAhead(Player.ChestPosition, 11f * Area);
         if (target == null) return false;
         var aim = AimPoint(target);
         Player.FaceToward(aim);

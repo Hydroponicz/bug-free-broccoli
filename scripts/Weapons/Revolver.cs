@@ -15,7 +15,7 @@ public partial class Revolver : Weapon
     public static bool Animated = true;
 
     public override string DisplayName => "Peacemaker";
-    public override string Description => "Fires at the nearest zombie.";
+    public override string Description => "Fires at the nearest zombie in front of you.";
     // Balance (toned down from 10 + 4/level, pierce 3, 0.75 s): a starter gun should need help from the rest of the kit.
     protected override float BaseCooldown => Level >= 4 ? 0.85f : 1.0f;
 
@@ -99,7 +99,7 @@ public partial class Revolver : Weapon
         var eye = Player.ChestPosition;
         for (int i = 0; i < Shots; i++)
         {
-            var target = Enemies.FindNearestVisible(eye, Range, _targeted);
+            var target = FindTargetAhead(eye, Range, _targeted);
             if (target == null) break;
             _targeted.Add(target);
             _pending.Enqueue(target);
@@ -131,7 +131,7 @@ public partial class Revolver : Weapon
 
         var target = _pending.Dequeue();
         if (!IsInstanceValid(target) || target.IsDead)
-            target = Enemies.FindNearestVisible(Player.ChestPosition, Range);
+            target = FindTargetAhead(Player.ChestPosition, Range);
         if (target != null) Shoot(target);
     }
 

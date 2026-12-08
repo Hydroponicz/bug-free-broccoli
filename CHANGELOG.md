@@ -51,6 +51,9 @@
   swaps shoulders) and you can look up and down freely. While you move, your gunslinger faces where the camera looks
   (strafing and backpedalling), and still turns toward whatever the guns are shooting. Walls pull the camera in.
   Options > Camera: style (over the shoulder / classic high orbit), left shoulder, distance and field of view.
+- **Guns fire where you face:** the Peacemaker, Scattergun and Gatling only shoot zombies within 50 degrees either side of
+  the way you're facing (where the camera looks over the shoulder; the way you last walked with the classic camera).
+  Zombies behind you have to be turned to face. Thrown Dynamite and the Preacher's Lantern still work all around you.
 - **Tiny Tubbs (new crew):** a big, stout gunner who deserted Fort Perdition with its **Gatling gun**. +40 max health,
   +1 armor, slower. On the train he cooks (+15 max health, +0.3 regen for the rider).
 - **Gatling Gun (new weapon):** Tiny's signature gun. Spins up, then hoses lead at the nearest zombie; spins down when

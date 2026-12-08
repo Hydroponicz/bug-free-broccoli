@@ -189,8 +189,10 @@ public partial class EnemyManager : Node3D
     /// <summary>
     /// Nearest zombie that can actually be seen from eye (no building/rock/cactus in between).
     /// Checks the closest few candidates with raycasts, so guns don't waste shots into walls.
+    /// With coneDir (flat, normalized), only zombies within the cone (cos of the half-angle) count.
     /// </summary>
-    public Enemy FindNearestVisible(Vector3 eye, float maxRange, HashSet<Enemy> exclude = null, int maxRaycasts = 6)
+    public Enemy FindNearestVisible(Vector3 eye, float maxRange, HashSet<Enemy> exclude = null, int maxRaycasts = 6,
+                                    Vector3? coneDir = null, float coneCos = -1f)
     {
         _candidates.Clear();
         float rangeSq = maxRange * maxRange;
@@ -200,7 +202,9 @@ public partial class EnemyManager : Node3D
             var d = e.GlobalPosition - eye;
             d.Y = 0;
             float dsq = d.LengthSquared();
-            if (dsq < rangeSq) _candidates.Add((dsq, e));
+            if (dsq >= rangeSq) continue;
+            if (coneDir.HasValue && dsq > 0.0001f && d.Normalized().Dot(coneDir.Value) < coneCos) continue;
+            _candidates.Add((dsq, e));
         }
         if (_candidates.Count == 0) return null;
         _candidates.Sort((a, b) => a.DistSq.CompareTo(b.DistSq));

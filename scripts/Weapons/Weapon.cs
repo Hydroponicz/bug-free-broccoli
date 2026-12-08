@@ -66,6 +66,19 @@ public abstract partial class Weapon : Node3D
         return text;
     }
 
+    /// <summary>
+    /// Guns only shoot at zombies in front of you: within this many degrees either side of where you're
+    /// facing (Player.AimForward). 180 = all around (the old behaviour). Thrown weapons and auras ignore it.
+    /// </summary>
+    public static float FireConeDegrees = 50f;
+
+    /// <summary>Nearest visible zombie in front of the player (inside the fire cone).</summary>
+    protected Enemy FindTargetAhead(Vector3 eye, float range, HashSet<Enemy> exclude = null)
+    {
+        if (FireConeDegrees >= 180f) return Enemies.FindNearestVisible(eye, range, exclude);
+        return Enemies.FindNearestVisible(eye, range, exclude, 6, Player.AimForward, Mathf.Cos(Mathf.DegToRad(FireConeDegrees)));
+    }
+
     protected float Dmg(float baseDamage) => baseDamage * Player.Stats.DamageMult;
     protected float Area => Player.Stats.AreaMult;
 

@@ -49,6 +49,8 @@ public static class DebugCommands
         ("Speed x3", "timescale 3"),
         ("Stats overlay", "overlay"),
         ("Camera: shoulder/classic", "camera toggle"),
+        ("Fire cone off", "firecone off"),
+        ("Fire cone 50", "firecone 50"),
         ("Almanac", "almanac"),
         ("Walk the train", "train"),
         ("Talk to Pete", "hub use stoker"),
@@ -661,6 +663,19 @@ public static class DebugCommands
             Name = "dmgnumbers", Category = "Run & World", Usage = "[on|off]", Description = "Show/hide floating damage numbers.",
             Suggest = i => i == 0 ? new[] { "on", "off" } : null,
             Run = a => { Settings.DamageNumbers = OnOff(Arg(a, 0)) ?? !Settings.DamageNumbers; Settings.ApplyAndSave(); return Ok($"Damage numbers {(DamageNumber.Enabled ? "on" : "off")}"); },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "firecone", Category = "Weapons & Perks", Usage = "[degrees|off]",
+            Description = "Guns (Peacemaker, Scattergun, Gatling) only shoot zombies within this many degrees either side of where you face. " +
+                          "Default 50. 'off' (or 180) = shoot all around like before. Dynamite and the Lantern ignore it.",
+            Suggest = i => i == 0 ? new[] { "30", "50", "70", "90", "off" } : null,
+            Run = a =>
+            {
+                if (a.Length > 0)
+                    Weapon.FireConeDegrees = a[0] == "off" ? 180f : Mathf.Clamp(F(a[0]), 5f, 180f);
+                return Ok(Weapon.FireConeDegrees >= 180f ? "Guns shoot in every direction." : $"Guns shoot within {Weapon.FireConeDegrees:0} degrees of where you face ({Weapon.FireConeDegrees * 2:0} degree cone).");
+            },
         });
         c.Add(new DebugCommand
         {

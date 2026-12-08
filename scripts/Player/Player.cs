@@ -46,6 +46,11 @@ public partial class Player : CharacterBody3D
     /// <summary>Roughly chest height: used as a safe ray origin so shots can't start inside walls.</summary>
     public Vector3 ChestPosition => GlobalPosition + new Vector3(0, 1.2f, 0);
     public Vector3 Facing { get; private set; } = Vector3.Forward;
+    /// <summary>
+    /// The way the guns point (flat, normalized): where the camera looks with the over-the-shoulder camera,
+    /// otherwise the way you last walked. Guns only fire at zombies inside a cone around this (Weapon.FireConeDegrees).
+    /// </summary>
+    public Vector3 AimForward => CameraRig.Shoulder && Rig != null ? Rig.FlatForward : Facing;
 
     public event Action Died;
     public event Action LeveledUp;
@@ -169,9 +174,9 @@ public partial class Player : CharacterBody3D
 
         // Face what we're shooting at for a moment after firing, otherwise face where we're moving.
         _aimFacingTimer -= dt;
-        // Over the shoulder, the body faces where the camera looks while you move (strafe / backpedal),
-        // like a shooter. With the classic camera it turns to face where it's walking.
-        Vector3 moveLook = dir.LengthSquared() > 0.01f ? (CameraRig.Shoulder && Rig != null ? Rig.FlatForward : dir) : Vector3.Zero;
+        // Over the shoulder, the body faces where the camera looks (strafe / backpedal), like a shooter.
+        // With the classic camera it turns to face where it's walking. Either way that's where the guns point.
+        Vector3 moveLook = CameraRig.Shoulder && Rig != null ? Rig.FlatForward : (dir.LengthSquared() > 0.01f ? dir : Vector3.Zero);
         Vector3 look = _aimFacingTimer > 0f ? _aimFacing : moveLook;
         if (look != Vector3.Zero)
         {

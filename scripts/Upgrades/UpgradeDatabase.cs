@@ -28,11 +28,11 @@ public static class UpgradeDatabase
 
     public static readonly WeaponEntry[] WeaponFactories =
     {
-        new("revolver", typeof(Revolver), "Peacemaker", "Fires at the nearest zombie.", () => new Revolver(), Revolver.BuildGun),
-        new("scattergun", typeof(Scattergun), "Scattergun", "Blasts a cone of buckshot. Big knockback.", () => new Scattergun(), Scattergun.BuildGun),
+        new("revolver", typeof(Revolver), "Peacemaker", "Fires at the nearest zombie in front of you.", () => new Revolver(), Revolver.BuildGun),
+        new("scattergun", typeof(Scattergun), "Scattergun", "Blasts a cone of buckshot at zombies in front of you. Big knockback.", () => new Scattergun(), Scattergun.BuildGun),
         new("dynamite", typeof(Dynamite), "Dynamite", "Lobs explosive sticks into the horde.", () => new Dynamite(), Dynamite.BuildPreview),
         new("lantern", typeof(HolyLantern), "Preacher's Lantern", "Holy light burns zombies around you.", () => new HolyLantern(), HolyLantern.BuildPreview),
-        new("gatling", typeof(Gatling), "Gatling Gun", "Spins up, then hoses lead at the nearest zombie. Tiny Tubbs's gun: only he can lift it.", () => new Gatling(), Gatling.BuildGun, Signature: true),
+        new("gatling", typeof(Gatling), "Gatling Gun", "Spins up, then hoses lead at the nearest zombie in front of you. Tiny Tubbs's gun: only he can lift it.", () => new Gatling(), Gatling.BuildGun, Signature: true),
     };
 
     public record Passive(string Id, string Title, string Text, int MaxLevel, Action<Player> Apply);

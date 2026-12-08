@@ -4,13 +4,13 @@ namespace GravedustGulch;
 
 /// <summary>
 /// Tiny Tubbs's hand-cranked Gatling gun, hugged at the belly. It has to spin up: the first shots
-/// are slow, then it hoses lead at the nearest zombie; it spins down when there's nothing to shoot.
+/// are slow, then it hoses lead at the nearest zombie in front of you; it spins down when there's nothing to shoot.
 /// Signature weapon: it never shows up in level-ups or the trader unless you already carry it.
 /// </summary>
 public partial class Gatling : Weapon
 {
     public override string DisplayName => "Gatling Gun";
-    public override string Description => "Spins up, then hoses lead at the nearest zombie. Only Tiny can lift it.";
+    public override string Description => "Spins up, then hoses lead at the nearest zombie in front of you. Only Tiny can lift it.";
 
     private const float Range = 17f;
     private const float SpinUpTime = 0.9f, SpinDownTime = 1.4f;
@@ -114,7 +114,7 @@ public partial class Gatling : Weapon
 
     protected override bool Fire()
     {
-        var target = Enemies.FindNearestVisible(Player.ChestPosition, Range * Mathf.Max(1f, Area));
+        var target = FindTargetAhead(Player.ChestPosition, Range * Mathf.Max(1f, Area));
         if (target == null) return false;
         _firingHold = 0.4f;
         var aim = AimPoint(target);

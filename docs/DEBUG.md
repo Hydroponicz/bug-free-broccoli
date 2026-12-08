@@ -48,6 +48,7 @@ command, and it's printed in the console when you click it, so you pick up the c
 | `perk <perk\|all> [levels]` | Give perks: `perk tinstar 3`, `perk all 5` |
 | `quickdraw [on\|off]` | Peacemaker draw / aim / fire / fan-the-hammer / holster-spin animation. `off` = gun stays in hand. Watch it with `timescale 0.2` |
 | `camera [shoulder\|classic\|toggle\|swap\|distance <m>\|fov <deg>]` | Camera on stops: over-the-shoulder shooter view (default) or the classic high orbit; swap shoulders (Q in game), distance, field of view. Saved like Options |
+| `firecone [degrees\|off]` | Guns only shoot zombies within this many degrees either side of where you face (default 50; `off` = all around). Dynamite and the Lantern ignore it |
 
 ### Zombies
 | Command | What it does |
