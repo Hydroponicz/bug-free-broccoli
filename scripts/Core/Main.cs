@@ -34,6 +34,37 @@ public partial class Main : Node3D
     private bool _smokeTest;
     private float _smokeReport;
 
+    // ---- Access for the debug console (scripts/Debug) ----
+    public Player Player => _player;
+    public EnemyManager Enemies => _enemies;
+    public PickupManager Pickups => _pickups;
+    public Spawner Spawner => _spawner;
+    public Arena Arena => _arena;
+    public Node3D World => _world;
+    public GameUI UI => _ui;
+    public float RunTime => _runTime;
+    public int Kills => _kills;
+    public string StateName => _state.ToString();
+
+    public void DebugSetRunTime(float seconds)
+    {
+        _runTime = Mathf.Clamp(seconds, 0f, RunLength);
+        _spawner.SyncToTime(_runTime);
+        _arena.SetTimeOfDay(_runTime / RunLength);
+    }
+
+    public void DebugEndRun(bool won)
+    {
+        if (_state == State.Playing || _state == State.Paused || _state == State.LevelUp) EndRun(won);
+    }
+
+    public void DebugRestart() => Reload(skipTitle: true);
+
+    public void DebugStartRun()
+    {
+        if (_state == State.Title) StartRun();
+    }
+
     public override void _Ready()
     {
         // Main keeps running while paused (to drive menus); gameplay lives under _world, which pauses.
@@ -80,6 +111,11 @@ public partial class Main : Node3D
         _ui.QuitPressed += () => GetTree().Quit();
         _ui.UpgradeChosen += OnUpgradeChosen;
 
+        // Debug console (F1 or `): always in the editor / debug builds; in release builds only
+        // when launched with `-- --debug-console`. See docs/DEBUG.md.
+        if (DebugConsole.IsAllowed)
+            AddChild(new DebugConsole { Name = "DebugConsole", Main = this });
+
         _smokeTest = System.Array.IndexOf(OS.GetCmdlineUserArgs(), "--smoke-test") >= 0;
         if (_smokeTest)
         {
@@ -119,7 +155,7 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
-        if (_state != State.Playing) return;
+        if (_state != State.Playing || GetTree().Paused) return; // paused by e.g. the debug console
 
         _runTime += (float)delta;
         if (_smokeTest) SmokeTestTick();
@@ -137,6 +173,7 @@ public partial class Main : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
+        if (DebugConsole.IsOpen) return;
         if (e.IsActionPressed(GameInput.Pause))
         {
             if (_state == State.Playing) Pause();
@@ -153,7 +190,7 @@ public partial class Main : Node3D
     public override void _Notification(int what)
     {
         // Auto-pause when the window loses focus (Steam overlay, alt-tab)
-        if (what == NotificationApplicationFocusOut && _state == State.Playing)
+        if (what == NotificationApplicationFocusOut && _state == State.Playing && !DebugConsole.IsOpen)
             Pause();
     }
 
@@ -226,7 +263,7 @@ public partial class Main : Node3D
     {
         // Let the death sink in for a moment before the game-over screen.
         _state = State.GameOver;
-        GetTree().CreateTimer(1.4, processAlways: false).Timeout += () => EndRun(won: false);
+        GetTree().CreateTimer(1.4, processAlways: true).Timeout += () => EndRun(won: false);
     }
 
     private void EndRun(bool won)

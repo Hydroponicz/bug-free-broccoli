@@ -45,6 +45,14 @@ public partial class EnemyManager : Node3D
         }
     }
 
+    /// <summary>Kill every zombie (counts as kills and drops loot). Returns how many died.</summary>
+    public int KillAll()
+    {
+        var copy = Enemies.ToArray();
+        foreach (var e in copy) Damage(e, e.Hp + 1f, Vector3.Zero, 0f);
+        return copy.Length;
+    }
+
     public override void _PhysicsProcess(double delta)
     {
         float dt = (float)delta;

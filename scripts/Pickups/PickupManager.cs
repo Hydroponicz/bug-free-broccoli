@@ -15,6 +15,15 @@ public partial class PickupManager : Node3D
 
     public override void _Ready() => _rng.Randomize();
 
+    public int Count => _pickups.Count;
+
+    /// <summary>Pull every gold nugget on the map to the player (like the horseshoe).</summary>
+    public void MagnetizeAll()
+    {
+        foreach (var p in _pickups)
+            if (p.Kind == PickupKind.Nugget) p.Magnetized = true;
+    }
+
     public void DropFrom(Enemy e)
     {
         var pos = e.GlobalPosition;

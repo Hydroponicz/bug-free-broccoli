@@ -1,0 +1,18 @@
+# Gravedust Gulch: project rules
+
+Godot 4.7.2 (.NET / C#) Western zombie survivors-like, aimed at a Steam release. The owner uses GitHub Desktop.
+
+## Branches
+- Untested features and files go on the **`preview`** branch. Only merge to the stable branch after the owner has play-tested.
+
+## Debug console (required for every feature)
+- Whenever you add or change a feature (weapon, perk, zombie, pickup, event, system, setting, …),
+  **update the debug console** in `scripts/Debug/DebugCommands.cs`: add or adjust commands (with Tab
+  suggestions), add a quick-action button if it's handy, and update `docs/DEBUG.md`.
+- Weapons (`UpgradeDatabase.WeaponFactories`), perks (`UpgradeDatabase.Passives`), zombies (`EnemyDef.All`)
+  and `PlayerStats` fields are picked up automatically. Give new entries a short lowercase `Key`/`Id`.
+
+## Code conventions
+- All gameplay is built in code from `scenes/Main.tscn` → `scripts/Core/Main.cs`. Placeholder art comes from `Art.cs`.
+- Keep one Godot class per file, named after the file.
+- Check with `dotnet build` (must have 0 errors and 0 warnings). For a hands-free run, use `-- --smoke-test`.

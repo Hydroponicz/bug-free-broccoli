@@ -14,6 +14,8 @@ public partial class Spawner : Node
     public Func<float> RunTime;
     public event Action<string> Announce;
 
+    /// <summary>When false, nothing spawns on its own (debug: "spawning off").</summary>
+    public bool Enabled = true;
     public int MaxEnemies = 320;
     public float BossInterval = 240f; // seconds
 
@@ -26,7 +28,7 @@ public partial class Spawner : Node
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Player == null || Player.IsDead) return;
+        if (Player == null || Player.IsDead || !Enabled) return;
         float t = RunTime();
         float minutes = t / 60f;
 
@@ -54,6 +56,13 @@ public partial class Spawner : Node
         }
     }
 
+    /// <summary>After the debug console jumps the clock, don't replay every missed horde/boss.</summary>
+    public void SyncToTime(float seconds)
+    {
+        _lastHordeMinute = (int)(seconds / 60f);
+        _bossesSpawned = (int)(seconds / BossInterval);
+    }
+
     private EnemyDef PickType(float minutes)
     {
         float roll = _rng.Randf();
@@ -64,7 +73,7 @@ public partial class Spawner : Node
 
     private float HpMult(float minutes) => 1f + minutes * 0.22f + minutes * minutes * 0.015f;
 
-    private void SpawnOne(EnemyDef def, float minutes, float distance = -1f)
+    public Enemy SpawnOne(EnemyDef def, float minutes, float distance = -1f)
     {
         float angle = _rng.Randf() * Mathf.Tau;
         float dist = distance > 0 ? distance : _rng.RandfRange(20f, 30f);
@@ -73,11 +82,11 @@ public partial class Spawner : Node
         pos.X = Mathf.Clamp(pos.X, -lim, lim);
         pos.Z = Mathf.Clamp(pos.Z, -lim, lim);
         float bossScale = def.IsBoss ? 1f + _bossesSpawned * 0.6f : 1f;
-        Enemies.Spawn(def, pos, HpMult(minutes) * bossScale, 1f + minutes * 0.015f);
+        return Enemies.Spawn(def, pos, HpMult(minutes) * bossScale, 1f + minutes * 0.015f);
     }
 
     /// <summary>A ring of zombies rising all around the player at once.</summary>
-    private void SpawnHorde(float minutes)
+    public void SpawnHorde(float minutes)
     {
         int count = Mathf.Min(14 + (int)(minutes * 4), MaxEnemies - Enemies.Count);
         if (count <= 0) return;

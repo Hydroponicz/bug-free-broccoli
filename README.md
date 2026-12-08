@@ -26,6 +26,7 @@ All art is placeholder geometry built in code, so you don't need to import any a
 | Jump | Space | A |
 | Pause | Esc / P | Start |
 | Pick level-up reward | 1 / 2 / 3 or click | D-pad + A |
+| Debug console / stats overlay | F1 or ` / F3 | (not available) |
 
 ## What's in the game so far
 
@@ -49,6 +50,7 @@ scripts/Weapons/          Weapon base class + each weapon and projectile
 scripts/Pickups/          XP nuggets and other drops
 scripts/Upgrades/         Level-up choices (weapons + perks)
 scripts/UI/               HUD and menus
+scripts/Debug/            Debug console + all debug commands (update with every feature!)
 docs/                     Branch workflow, Steam release checklist, roadmap
 ```
 
@@ -56,6 +58,12 @@ docs/                     Branch workflow, Steam release checklist, roadmap
 - New weapon: subclass `Weapon`, then add one line to `UpgradeDatabase.WeaponFactories`.
 - New perk: add one line to `UpgradeDatabase.Passives`.
 - New zombie: add an `EnemyDef` in `EnemyDef.cs` and use it in `Spawner.PickType`.
+
+## Debug console
+
+Press **F1** (or **`**) in-game for the debug console, and **F3** for a stats overlay. There's god mode,
+spawning any zombie, giving weapons and perks, jumping the clock, slow motion, and more.
+It has Tab autocomplete and one-click quick actions. Full guide: [docs/DEBUG.md](docs/DEBUG.md).
 
 ## Quick automated check
 

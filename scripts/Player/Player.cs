@@ -19,6 +19,8 @@ public partial class Player : CharacterBody3D
     public float XpToNext { get; private set; } = XpForLevel(1);
     public int PendingLevelUps { get; set; }
     public bool IsDead { get; private set; }
+    /// <summary>Debug: ignore all damage.</summary>
+    public bool GodMode;
 
     public readonly List<Weapon> Weapons = new();
     public readonly Dictionary<string, int> PassiveLevels = new();
@@ -182,7 +184,7 @@ public partial class Player : CharacterBody3D
 
     public void TakeDamage(float amount)
     {
-        if (IsDead || _iframes > 0f) return;
+        if (IsDead || GodMode || _iframes > 0f) return;
         amount = Mathf.Max(1f, amount - Stats.Armor);
         Health -= amount;
         _iframes = 0.5f;
@@ -196,6 +198,14 @@ public partial class Player : CharacterBody3D
             _model.Position = new Vector3(0, 0.25f, 0);
             Died?.Invoke();
         }
+    }
+
+    /// <summary>Debug: die immediately, even in god mode.</summary>
+    public void Kill()
+    {
+        GodMode = false;
+        _iframes = 0f;
+        TakeDamage(Health + Stats.Armor + 99999f);
     }
 
     public void Heal(float amount) => Health = Mathf.Min(Stats.MaxHealth, Health + amount);

@@ -6,6 +6,7 @@ namespace GravedustGulch;
 /// <summary>Static description of a zombie type. Add new types here.</summary>
 public class EnemyDef
 {
+    public string Key;   // short id for the debug console, e.g. "spawn miner 5"
     public string Name;
     public float MaxHp;
     public float Speed;
@@ -19,9 +20,15 @@ public class EnemyDef
     public bool IsBoss;
     public Action<Node3D> BuildModel;
 
+    /// <summary>Every zombie type. Add new types here so the spawner and debug console can find them.</summary>
+    public static EnemyDef[] All => new[] { Cowpoke, Coyote, Miner, Undertaker };
+
+    public static EnemyDef Find(string key) =>
+        System.Array.Find(All, d => string.Equals(d.Key, key, System.StringComparison.OrdinalIgnoreCase));
+
     public static readonly EnemyDef Cowpoke = new()
     {
-        Name = "Zombie Cowpoke", MaxHp = 14, Speed = 2.6f, Damage = 8, Radius = 0.45f, Xp = 1,
+        Key = "cowpoke", Name = "Zombie Cowpoke", MaxHp = 14, Speed = 2.6f, Damage = 8, Radius = 0.45f, Xp = 1,
         BuildModel = m =>
         {
             // Legs
@@ -42,7 +49,7 @@ public class EnemyDef
 
     public static readonly EnemyDef Coyote = new()
     {
-        Name = "Rotting Coyote", MaxHp = 8, Speed = 5.2f, Damage = 6, Radius = 0.4f, Height = 1.0f, Xp = 1, PushStrength = 0.2f,
+        Key = "coyote", Name = "Rotting Coyote", MaxHp = 8, Speed = 5.2f, Damage = 6, Radius = 0.4f, Height = 1.0f, Xp = 1, PushStrength = 0.2f,
         BuildModel = m =>
         {
             var fur = new Color(0.45f, 0.38f, 0.30f);
@@ -62,7 +69,7 @@ public class EnemyDef
 
     public static readonly EnemyDef Miner = new()
     {
-        Name = "Zombie Miner", MaxHp = 70, Speed = 1.9f, Damage = 16, Radius = 0.7f, Height = 2.4f, Xp = 5, KnockbackResist = 0.7f, PushStrength = 0.6f,
+        Key = "miner", Name = "Zombie Miner", MaxHp = 70, Speed = 1.9f, Damage = 16, Radius = 0.7f, Height = 2.4f, Xp = 5, KnockbackResist = 0.7f, PushStrength = 0.6f,
         BuildModel = m =>
         {
             m.Scale = Vector3.One * 1.35f;
@@ -85,7 +92,7 @@ public class EnemyDef
 
     public static readonly EnemyDef Undertaker = new()
     {
-        Name = "The Undertaker", MaxHp = 900, Speed = 2.4f, Damage = 30, Radius = 1.2f, Height = 4.5f, Xp = 60, KnockbackResist = 0.95f, IsBoss = true, PushStrength = 0.85f,
+        Key = "undertaker", Name = "The Undertaker", MaxHp = 900, Speed = 2.4f, Damage = 30, Radius = 1.2f, Height = 4.5f, Xp = 60, KnockbackResist = 0.95f, IsBoss = true, PushStrength = 0.85f,
         BuildModel = m =>
         {
             m.Scale = Vector3.One * 2.2f;

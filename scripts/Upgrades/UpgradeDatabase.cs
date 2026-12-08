@@ -21,19 +21,20 @@ public static class UpgradeDatabase
     public const int MaxWeapons = 4;
     public const int MaxPassives = 5;
 
-    public record WeaponEntry(Type Type, string Name, string Description, Func<Weapon> Create);
+    /// <param name="Key">Short lowercase id used by the debug console (e.g. "give revolver").</param>
+    public record WeaponEntry(string Key, Type Type, string Name, string Description, Func<Weapon> Create);
 
     public static readonly WeaponEntry[] WeaponFactories =
     {
-        new(typeof(Revolver), "Peacemaker", "Fires at the nearest zombie.", () => new Revolver()),
-        new(typeof(Scattergun), "Scattergun", "Blasts a cone of buckshot. Big knockback.", () => new Scattergun()),
-        new(typeof(Dynamite), "Dynamite", "Lobs explosive sticks into the horde.", () => new Dynamite()),
-        new(typeof(HolyLantern), "Preacher's Lantern", "Holy light burns zombies around you.", () => new HolyLantern()),
+        new("revolver", typeof(Revolver), "Peacemaker", "Fires at the nearest zombie.", () => new Revolver()),
+        new("scattergun", typeof(Scattergun), "Scattergun", "Blasts a cone of buckshot. Big knockback.", () => new Scattergun()),
+        new("dynamite", typeof(Dynamite), "Dynamite", "Lobs explosive sticks into the horde.", () => new Dynamite()),
+        new("lantern", typeof(HolyLantern), "Preacher's Lantern", "Holy light burns zombies around you.", () => new HolyLantern()),
     };
 
-    private record Passive(string Id, string Title, string Text, int MaxLevel, Action<Player> Apply);
+    public record Passive(string Id, string Title, string Text, int MaxLevel, Action<Player> Apply);
 
-    private static readonly Passive[] Passives =
+    public static readonly Passive[] Passives =
     {
         new("duster", "Thick Duster", "+20 max health", 5, p => p.AddMaxHealth(20)),
         new("spurs", "Silver Spurs", "+8% move speed", 5, p => p.Stats.MoveSpeed *= 1.08f),
@@ -46,6 +47,32 @@ public static class UpgradeDatabase
         new("tinstar", "Tin Star", "+1 armor", 5, p => p.Stats.Armor += 1f),
         new("almanac", "Farmer's Almanac", "+10% experience", 5, p => p.Stats.XpMult += 0.10f),
     };
+
+    public static WeaponEntry FindWeapon(string key) =>
+        Array.Find(WeaponFactories, w => string.Equals(w.Key, key, StringComparison.OrdinalIgnoreCase));
+
+    public static Passive FindPassive(string id) =>
+        Array.Find(Passives, p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Give one level of a perk. Returns false if it's already maxed.</summary>
+    public static bool ApplyPassive(Player player, Passive passive)
+    {
+        player.PassiveLevels.TryGetValue(passive.Id, out int lvl);
+        if (lvl >= passive.MaxLevel) return false;
+        player.PassiveLevels[passive.Id] = lvl + 1;
+        passive.Apply(player);
+        return true;
+    }
+
+    /// <summary>Give a weapon (or level it up if already owned). Ignores the weapon-slot limit.</summary>
+    public static Weapon GiveWeapon(Player player, WeaponEntry entry, EnemyManager enemies, Node3D world)
+    {
+        var owned = player.Weapons.Find(w => w.GetType() == entry.Type);
+        if (owned != null) { owned.LevelUp(); return owned; }
+        var weapon = entry.Create();
+        player.AddWeapon(weapon, enemies, world);
+        return weapon;
+    }
 
     public static List<UpgradeOption> Roll(Player player, EnemyManager enemies, Node3D world, RandomNumberGenerator rng, int count = 3)
     {
@@ -92,11 +119,7 @@ public static class UpgradeDatabase
                 Tag = "PERK",
                 Title = lvl == 0 ? pass.Title : $"{pass.Title}  Lv {lvl + 1}",
                 Description = pass.Text,
-                Apply = () =>
-                {
-                    player.PassiveLevels[pass.Id] = lvl + 1;
-                    pass.Apply(player);
-                },
+                Apply = () => ApplyPassive(player, pass),
             });
         }
 

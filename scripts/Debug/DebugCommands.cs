@@ -1,0 +1,295 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using Godot;
+
+namespace GravedustGulch;
+
+/// <summary>
+/// Every debug console command lives here.
+///
+/// RULE FOR THIS PROJECT: whenever a feature is added or changed (weapon, perk, zombie, pickup,
+/// event, system, setting...), add or update commands here, add a quick action if it's handy,
+/// and update docs/DEBUG.md. Weapons, perks, zombie types and player stats are read from their
+/// registries automatically (UpgradeDatabase, EnemyDef.All, PlayerStats), so adding one of
+/// those makes it show up in give/perk/spawn/set and in Tab-completion with no extra work.
+/// </summary>
+public static class DebugCommands
+{
+    /// <summary>Buttons on the right side of the console: (label, command it runs).</summary>
+    public static readonly (string Label, string Command)[] QuickActions =
+    {
+        ("God mode", "god"),
+        ("Heal full", "heal"),
+        ("+1 Level", "level 1"),
+        ("+5 Levels", "level 5"),
+        ("All weapons", "give all"),
+        ("Max weapons", "maxweapons"),
+        ("All perks", "perk all"),
+        ("Magnet gold", "magnet"),
+        ("Spawn horde", "horde"),
+        ("Spawn boss", "spawn undertaker"),
+        ("10 Miners", "spawn miner 10"),
+        ("Kill all", "killall"),
+        ("Spawning on/off", "spawning"),
+        ("Skip +1 min", "skip 60"),
+        ("Speed x1", "timescale 1"),
+        ("Speed x3", "timescale 3"),
+        ("Stats overlay", "overlay"),
+        ("Restart run", "restart"),
+    };
+
+    private static string Ok(string s) => $"[color={DebugConsole.COk}]{s}[/color]";
+    private static string Err(string s) => $"[color={DebugConsole.CErr}]{s}[/color]";
+    private static string Dim(string s) => $"[color={DebugConsole.CDim}]{s}[/color]";
+
+    private static float F(string s) => float.Parse(s, CultureInfo.InvariantCulture);
+    private static int I(string s) => int.Parse(s, CultureInfo.InvariantCulture);
+    private static string Arg(string[] a, int i, string fallback = null) => i < a.Length ? a[i] : fallback;
+    private static bool? OnOff(string s) => s?.ToLowerInvariant() switch
+    {
+        "on" or "1" or "true" or "yes" => true,
+        "off" or "0" or "false" or "no" => false,
+        _ => null,
+    };
+
+    private static IEnumerable<string> WeaponKeys => UpgradeDatabase.WeaponFactories.Select(w => w.Key);
+    private static IEnumerable<string> PerkIds => UpgradeDatabase.Passives.Select(p => p.Id);
+    private static IEnumerable<string> EnemyKeys => EnemyDef.All.Select(e => e.Key);
+    private static IEnumerable<FieldInfo> StatFields =>
+        typeof(PlayerStats).GetFields(BindingFlags.Public | BindingFlags.Instance);
+
+    public static void Register(DebugConsole c, Main m)
+    {
+        // ------------------------------------------------------------ General
+        c.Add(new DebugCommand
+        {
+            Name = "help", Category = "General", Usage = "[command]",
+            Description = "List all commands, or explain one command.",
+            Suggest = i => i == 0 ? c.Commands.Keys : null,
+            Run = a =>
+            {
+                if (a.Length > 0)
+                {
+                    if (!c.Commands.TryGetValue(a[0], out var one)) return Err($"No command '{a[0]}'.");
+                    return $"[color={DebugConsole.CCmd}]{one.Name}[/color] [color={DebugConsole.CArg}]{DebugConsole.Escape(one.Usage)}[/color]\n  {one.Description}";
+                }
+                var lines = new List<string> { Dim("<required>  [optional]   Chain commands with ;   e.g.  god; give all; spawn miner 20") };
+                foreach (var group in c.Ordered.GroupBy(x => x.Category))
+                {
+                    lines.Add($"[b][color={DebugConsole.CCmd}]== {group.Key} ==[/color][/b]");
+                    foreach (var cmd in group)
+                        lines.Add($"  [color={DebugConsole.CCmd}]{cmd.Name}[/color] [color={DebugConsole.CArg}]{DebugConsole.Escape(cmd.Usage)}[/color]  {Dim("- " + cmd.Description)}");
+                }
+                return string.Join("\n", lines);
+            },
+        });
+        c.Add(new DebugCommand { Name = "clear", Category = "General", Description = "Clear the console output.", Run = _ => { c.Clear(); return null; } });
+        c.Add(new DebugCommand
+        {
+            Name = "overlay", Category = "General", Usage = "[on|off]",
+            Description = "Show FPS, timings, zombie count, player position etc. (also F3).",
+            Suggest = i => i == 0 ? new[] { "on", "off" } : null,
+            Run = a => { c.SetOverlay(OnOff(Arg(a, 0)) ?? !DebugConsole.OverlayVisible); return Ok($"Overlay {(DebugConsole.OverlayVisible ? "on" : "off")}"); },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "list", Category = "General", Usage = "<weapons|perks|zombies|stats>",
+            Description = "List the ids you can use with give / perk / spawn / set.",
+            Suggest = i => i == 0 ? new[] { "weapons", "perks", "zombies", "stats" } : null,
+            Run = a => Arg(a, 0, "")?.ToLowerInvariant() switch
+            {
+                "weapons" => string.Join("\n", UpgradeDatabase.WeaponFactories.Select(w => $"  {w.Key,-12} {w.Name} - {w.Description}")),
+                "perks" => string.Join("\n", UpgradeDatabase.Passives.Select(p => $"  {p.Id,-12} {p.Title} ({p.Text}, max {p.MaxLevel})")),
+                "zombies" => string.Join("\n", EnemyDef.All.Select(e => $"  {e.Key,-12} {e.Name}  hp {e.MaxHp}  speed {e.Speed}  dmg {e.Damage}")),
+                "stats" => string.Join("\n", StatFields.Select(f => $"  {f.Name.ToLowerInvariant(),-16} = {f.GetValue(m.Player.Stats)}")),
+                _ => Err("Use: list weapons | perks | zombies | stats"),
+            },
+        });
+
+        // ------------------------------------------------------------ Player
+        c.Add(new DebugCommand
+        {
+            Name = "god", Category = "Player", Usage = "[on|off]", Description = "Invincibility toggle.",
+            Suggest = i => i == 0 ? new[] { "on", "off" } : null,
+            Run = a => { m.Player.GodMode = OnOff(Arg(a, 0)) ?? !m.Player.GodMode; return Ok($"God mode {(m.Player.GodMode ? "ON" : "off")}"); },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "heal", Category = "Player", Usage = "[amount]", Description = "Heal (full if no amount).",
+            Run = a => { m.Player.Heal(a.Length > 0 ? F(a[0]) : m.Player.Stats.MaxHealth); return Ok($"HP {m.Player.Health:0}/{m.Player.Stats.MaxHealth:0}"); },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "damage", Category = "Player", Usage = "<amount>", Description = "Hurt yourself (tests armor, hit flash, death).",
+            Run = a => { bool g = m.Player.GodMode; m.Player.GodMode = false; m.Player.TakeDamage(F(a[0])); m.Player.GodMode = g; return Ok($"HP {m.Player.Health:0}"); },
+        });
+        c.Add(new DebugCommand { Name = "die", Category = "Player", Description = "Die right now (tests game over).", Run = _ => { m.Player.Kill(); return Ok("You died."); } });
+        c.Add(new DebugCommand
+        {
+            Name = "level", Category = "Player", Usage = "[count] [skip]",
+            Description = "Gain levels (default 1). Add 'skip' to level up without picking rewards.",
+            Suggest = i => i == 1 ? new[] { "skip" } : null,
+            Run = a =>
+            {
+                int n = a.Length > 0 ? I(a[0]) : 1;
+                var p = m.Player;
+                for (int i = 0; i < n; i++) p.AddXp((p.XpToNext - p.Xp) / p.Stats.XpMult + 0.01f);
+                if (Arg(a, 1) == "skip") p.PendingLevelUps = 0;
+                return Ok($"Now level {p.Level}" + (p.PendingLevelUps > 0 ? $" ({p.PendingLevelUps} reward picks waiting - close console to choose)" : ""));
+            },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "xp", Category = "Player", Usage = "<amount>", Description = "Add experience (affected by XP multiplier).",
+            Run = a => { m.Player.AddXp(F(a[0])); return Ok($"Level {m.Player.Level}, xp {m.Player.Xp:0}/{m.Player.XpToNext:0}"); },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "set", Category = "Player", Usage = "<stat> <value>",
+            Description = "Set any player stat, e.g. 'set movespeed 15'. See 'list stats'.",
+            Suggest = i => i == 0 ? StatFields.Select(f => f.Name.ToLowerInvariant()) : null,
+            Run = a =>
+            {
+                var field = StatFields.FirstOrDefault(f => f.Name.Equals(Arg(a, 0, ""), StringComparison.OrdinalIgnoreCase));
+                if (field == null) return Err("Unknown stat. Try 'list stats'.");
+                object value = field.FieldType == typeof(int) ? I(a[1]) : F(a[1]);
+                field.SetValue(m.Player.Stats, value);
+                if (field.Name == nameof(PlayerStats.MaxHealth)) m.Player.Heal(0); // clamp
+                return Ok($"{field.Name} = {value}");
+            },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "tp", Category = "Player", Usage = "<x> <z>", Description = $"Teleport (arena is -{Arena.HalfSize} to {Arena.HalfSize}). 'tp 0 0' = town.",
+            Run = a =>
+            {
+                m.Player.GlobalPosition = new Vector3(F(a[0]), 1f, F(a[1]));
+                m.Player.Rig?.SnapToTarget();
+                return Ok($"Teleported to {a[0]}, {a[1]}");
+            },
+        });
+
+        // ------------------------------------------------------------ Weapons & perks
+        c.Add(new DebugCommand
+        {
+            Name = "give", Category = "Weapons & Perks", Usage = "<weapon|all>",
+            Description = "Give a weapon (or +1 level if you already have it). Ignores the slot limit.",
+            Suggest = i => i == 0 ? WeaponKeys.Append("all") : null,
+            Run = a =>
+            {
+                var key = Arg(a, 0, "");
+                var entries = key == "all"
+                    ? UpgradeDatabase.WeaponFactories.Where(w => m.Player.Weapons.All(o => o.GetType() != w.Type)).ToArray()
+                    : new[] { UpgradeDatabase.FindWeapon(key) };
+                if (entries.Length > 0 && entries[0] == null) return Err($"No weapon '{key}'. Try 'list weapons'.");
+                foreach (var e in entries) UpgradeDatabase.GiveWeapon(m.Player, e, m.Enemies, m.World);
+                return Ok(entries.Length == 0 ? "You already have every weapon." : $"Gave: {string.Join(", ", entries.Select(e => e.Name))}");
+            },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "weaponlevel", Category = "Weapons & Perks", Usage = "<weapon> <level>",
+            Description = "Raise a weapon to a level (gives it if missing).",
+            Suggest = i => i == 0 ? WeaponKeys : null,
+            Run = a =>
+            {
+                var entry = UpgradeDatabase.FindWeapon(Arg(a, 0, ""));
+                if (entry == null) return Err("Unknown weapon. Try 'list weapons'.");
+                int target = I(a[1]);
+                var w = m.Player.Weapons.Find(x => x.GetType() == entry.Type) ?? UpgradeDatabase.GiveWeapon(m.Player, entry, m.Enemies, m.World);
+                while (w.Level < target && !w.IsMaxed) w.LevelUp();
+                return Ok($"{w.DisplayName} is level {w.Level}/{w.MaxLevel}" + (target < w.Level ? Dim(" (levels can't go down)") : ""));
+            },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "maxweapons", Category = "Weapons & Perks", Description = "Max out every weapon you own.",
+            Run = _ => { foreach (var w in m.Player.Weapons) while (!w.IsMaxed) w.LevelUp(); return Ok("All owned weapons maxed."); },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "perk", Category = "Weapons & Perks", Usage = "<perk|all> [levels]",
+            Description = "Give perk levels (default 1). 'perk all 5' maxes everything.",
+            Suggest = i => i == 0 ? PerkIds.Append("all") : null,
+            Run = a =>
+            {
+                int n = a.Length > 1 ? I(a[1]) : 1;
+                var key = Arg(a, 0, "");
+                var perks = key == "all" ? UpgradeDatabase.Passives : new[] { UpgradeDatabase.FindPassive(key) };
+                if (perks[0] == null) return Err($"No perk '{key}'. Try 'list perks'.");
+                int given = 0;
+                foreach (var p in perks)
+                    for (int i = 0; i < n; i++)
+                        if (UpgradeDatabase.ApplyPassive(m.Player, p)) given++;
+                return Ok($"Applied {given} perk level(s).");
+            },
+        });
+
+        // ------------------------------------------------------------ Zombies
+        c.Add(new DebugCommand
+        {
+            Name = "spawn", Category = "Zombies", Usage = "<type> [count]",
+            Description = "Spawn zombies around you, scaled to the current time.",
+            Suggest = i => i == 0 ? EnemyKeys : null,
+            Run = a =>
+            {
+                var def = EnemyDef.Find(Arg(a, 0, ""));
+                if (def == null) return Err($"No zombie '{Arg(a, 0, "")}'. Types: {string.Join(", ", EnemyKeys)}");
+                int n = Mathf.Clamp(a.Length > 1 ? I(a[1]) : 1, 1, 500);
+                for (int i = 0; i < n; i++) m.Spawner.SpawnOne(def, m.RunTime / 60f, def.IsBoss ? 18f : 14f);
+                return Ok($"Spawned {n} x {def.Name}");
+            },
+        });
+        c.Add(new DebugCommand { Name = "horde", Category = "Zombies", Description = "Trigger the ring-of-zombies event now.", Run = _ => { m.Spawner.SpawnHorde(m.RunTime / 60f); return Ok("The dead are rising!"); } });
+        c.Add(new DebugCommand { Name = "killall", Category = "Zombies", Description = "Kill every zombie (drops loot, counts as kills).", Run = _ => Ok($"Killed {m.Enemies.KillAll()} zombies.") });
+        c.Add(new DebugCommand
+        {
+            Name = "spawning", Category = "Zombies", Usage = "[on|off]", Description = "Turn automatic spawning on/off (great for testing in peace).",
+            Suggest = i => i == 0 ? new[] { "on", "off" } : null,
+            Run = a => { m.Spawner.Enabled = OnOff(Arg(a, 0)) ?? !m.Spawner.Enabled; return Ok($"Spawning {(m.Spawner.Enabled ? "on" : "OFF")}"); },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "maxzombies", Category = "Zombies", Usage = "<count>", Description = $"Zombie cap for automatic spawning (performance testing).",
+            Run = a => { m.Spawner.MaxEnemies = I(a[0]); return Ok($"Max zombies = {m.Spawner.MaxEnemies}"); },
+        });
+
+        // ------------------------------------------------------------ Run & world
+        c.Add(new DebugCommand
+        {
+            Name = "time", Category = "Run & World", Usage = "<seconds|mm:ss>",
+            Description = "Jump the run clock (difficulty, sky, boss timer follow). e.g. 'time 12:00'.",
+            Run = a =>
+            {
+                float sec = a[0].Contains(':') ? I(a[0].Split(':')[0]) * 60 + I(a[0].Split(':')[1]) : F(a[0]);
+                m.DebugSetRunTime(sec);
+                return Ok($"Run time set to {(int)m.RunTime / 60:00}:{(int)m.RunTime % 60:00}");
+            },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "skip", Category = "Run & World", Usage = "<seconds>", Description = "Move the run clock forward.",
+            Run = a => { m.DebugSetRunTime(m.RunTime + F(a[0])); return Ok($"Run time {(int)m.RunTime / 60:00}:{(int)m.RunTime % 60:00}"); },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "timescale", Category = "Run & World", Usage = "<multiplier>", Description = "Game speed. 0.25 = slow motion, 3 = fast forward.",
+            Suggest = i => i == 0 ? new[] { "0.25", "0.5", "1", "2", "3", "5" } : null,
+            Run = a => { Engine.TimeScale = Mathf.Clamp(F(a[0]), 0.05f, 10f); return Ok($"Time scale x{Engine.TimeScale}"); },
+        });
+        c.Add(new DebugCommand { Name = "magnet", Category = "Run & World", Description = "Pull every gold nugget to you.", Run = _ => { m.Pickups.MagnetizeAll(); return Ok("Gold incoming."); } });
+        c.Add(new DebugCommand
+        {
+            Name = "dmgnumbers", Category = "Run & World", Usage = "[on|off]", Description = "Show/hide floating damage numbers.",
+            Suggest = i => i == 0 ? new[] { "on", "off" } : null,
+            Run = a => { DamageNumber.Enabled = OnOff(Arg(a, 0)) ?? !DamageNumber.Enabled; return Ok($"Damage numbers {(DamageNumber.Enabled ? "on" : "off")}"); },
+        });
+        c.Add(new DebugCommand { Name = "start", Category = "Run & World", Description = "Start a run from the title screen.", Run = _ => { m.DebugStartRun(); return Ok("Run started (close the console to play)."); } });
+        c.Add(new DebugCommand { Name = "win", Category = "Run & World", Description = "End the run as a victory (tests the dawn screen).", Run = _ => { m.DebugEndRun(true); return Ok("Dawn breaks."); } });
+        c.Add(new DebugCommand { Name = "restart", Category = "Run & World", Description = "Restart the run (reloads the scene).", Run = _ => { m.DebugRestart(); return null; } });
+        c.Add(new DebugCommand { Name = "quit", Category = "Run & World", Description = "Quit the game.", Run = _ => { m.GetTree().Quit(); return null; } });
+    }
+}

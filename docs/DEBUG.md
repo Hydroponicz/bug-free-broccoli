@@ -1,0 +1,89 @@
+# Debug console
+
+Press **F1** (or the **`** key under Esc) at any time: on the title screen, mid-run, in menus.
+The game freezes while the console is open. Press F1, ` or Esc to close it.
+
+| Key | What it does |
+|---|---|
+| **F1** / **`** | Open / close the console |
+| **F3** | Toggle the stats overlay (FPS, frame time, draw calls, zombie count, position…) |
+| **Tab** | Autocomplete commands **and** their arguments (weapon names, zombie types, stats…) |
+| **Up / Down** | Scroll through commands you've typed before |
+| **;** | Chain commands: `god; give all; maxweapons; spawn miner 30` |
+
+The **Quick actions** buttons on the right run normal commands. Hover over a button to see its
+command, and it's printed in the console when you click it, so you pick up the commands as you go.
+
+## Commands
+
+`<required>` arguments, `[optional]` arguments. Type `help <command>` in-game for details.
+
+### General
+| Command | What it does |
+|---|---|
+| `help [command]` | List everything, or explain one command |
+| `clear` | Clear the console |
+| `overlay [on\|off]` | Stats overlay (same as F3) |
+| `list <weapons\|perks\|zombies\|stats>` | Show the ids you can use with other commands |
+
+### Player
+| Command | What it does |
+|---|---|
+| `god [on\|off]` | Invincibility |
+| `heal [amount]` | Heal (full if no amount) |
+| `damage <amount>` | Hurt yourself (test armor, the red flash, death) |
+| `die` | Die now (test the game-over screen) |
+| `level [count] [skip]` | Gain levels. `skip` = no reward picks |
+| `xp <amount>` | Add experience |
+| `set <stat> <value>` | Change any player stat: `set movespeed 15`, `set pickupradius 30`, `set damagemult 5` |
+| `tp <x> <z>` | Teleport. `tp 0 0` = town centre; graveyards at `tp -45 -40` and `tp 50 45` |
+
+### Weapons & perks
+| Command | What it does |
+|---|---|
+| `give <weapon\|all>` | Give a weapon (or +1 level if owned): `revolver`, `scattergun`, `dynamite`, `lantern` |
+| `weaponlevel <weapon> <level>` | Set a weapon to a level: `weaponlevel dynamite 6` |
+| `maxweapons` | Max every weapon you own |
+| `perk <perk\|all> [levels]` | Give perks: `perk tinstar 3`, `perk all 5` |
+
+### Zombies
+| Command | What it does |
+|---|---|
+| `spawn <type> [count]` | `cowpoke`, `coyote`, `miner`, `undertaker`: `spawn coyote 50` |
+| `horde` | Trigger the ring-of-zombies event |
+| `killall` | Kill every zombie (drops loot) |
+| `spawning [on\|off]` | Stop/start automatic spawning, so you can test in peace |
+| `maxzombies <count>` | Change the zombie cap (stress test performance) |
+
+### Run & world
+| Command | What it does |
+|---|---|
+| `time <seconds\|mm:ss>` | Jump the run clock: difficulty, sky colour and boss timer follow (`time 14:30`) |
+| `skip <seconds>` | Move the clock forward |
+| `timescale <x>` | Slow motion (`0.25`) or fast forward (`3`) |
+| `magnet` | Pull all gold to you |
+| `dmgnumbers [on\|off]` | Floating damage numbers |
+| `start` | Start a run from the title screen |
+| `win` | End the run as a victory |
+| `restart` | Restart the run |
+| `quit` | Quit the game |
+
+## Handy recipes
+
+- **Test a weapon in peace:** `spawning off; killall; weaponlevel scattergun 6; spawn cowpoke 40`
+- **Try a late-game build:** `god; time 12:00; give all; maxweapons; perk all 5`
+- **Boss fight:** `spawning off; killall; spawn undertaker`
+- **Performance test:** `god; maxzombies 600; spawn cowpoke 500` then press **F3**
+
+## When is it available?
+
+- Always when you play from the Godot editor (F5) and in **debug** exports.
+- In **release** exports (what goes on Steam) it's off, unless the game is launched with
+  `-- --debug-console`. Players can't cheat by accident, but you can still debug a release build.
+
+## For developers: adding commands
+
+All commands are in `scripts/Debug/DebugCommands.cs`. Each one is a single `c.Add(new DebugCommand { … })` block.
+Weapons, perks, zombie types and player stats are read from their registries, so new ones show up in
+`give`, `perk`, `spawn`, `set` and Tab-completion automatically. **Every new feature should get its
+own commands (and a quick-action button if it's useful) plus a line in this file.**
