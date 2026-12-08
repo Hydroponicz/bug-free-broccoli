@@ -86,6 +86,12 @@ public static class DebugCommands
                 return string.Join("\n", lines);
             },
         });
+        c.Add(new DebugCommand
+        {
+            Name = "version", Category = "General", Description = "Show the game, Godot and .NET versions.",
+            Run = _ => Ok($"Gravedust Gulch v{GameVersion.Current}  |  Godot {Engine.GetVersionInfo()["string"]}  |  .NET {System.Environment.Version}" +
+                          $"  |  {(OS.IsDebugBuild() ? "debug" : "release")} build"),
+        });
         c.Add(new DebugCommand { Name = "clear", Category = "General", Description = "Clear the console output.", Run = _ => { c.Clear(); return null; } });
         c.Add(new DebugCommand
         {

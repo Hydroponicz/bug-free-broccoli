@@ -150,6 +150,7 @@ public partial class GameUI : CanvasLayer
         v.AddChild(MakeButton("Ride Out", () => StartPressed?.Invoke()));
         v.AddChild(MakeButton("Quit", () => QuitPressed?.Invoke()));
         v.AddChild(new Control { CustomMinimumSize = new Vector2(0, 20) });
+        v.AddChild(UiTheme.Label($"v{GameVersion.Current}", 14, new Color(0.7f, 0.62f, 0.5f)));
         v.AddChild(UiTheme.Label("WASD / Left Stick: move    Mouse / Right Stick: look\nSpace / A: jump    Esc / Start: pause\nYour weapons fire automatically.", 16, new Color(0.85f, 0.78f, 0.65f)));
     }
 

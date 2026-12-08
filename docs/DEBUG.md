@@ -23,6 +23,7 @@ command, and it's printed in the console when you click it, so you pick up the c
 |---|---|
 | `help [command]` | List everything, or explain one command |
 | `clear` | Clear the console |
+| `version` | Show game / Godot / .NET version and build type |
 | `overlay [on\|off]` | Stats overlay (same as F3) |
 | `list <weapons\|perks\|zombies\|stats>` | Show the ids you can use with other commands |
 
