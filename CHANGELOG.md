@@ -47,6 +47,10 @@
   - Your **crew hang around** in their favourite cars with flavor lines. Talk to them to send them out on the next
     stop instead (you swap places), hear what they're good for, or let them go.
   - Esc opens the train's menu (the full ledger with map/cars/crew tabs, Almanac, Options, Main Menu).
+- **Third-person shooter camera on stops:** the camera now sits close behind your shoulder (Q / right-stick click
+  swaps shoulders) and you can look up and down freely. While you move, your gunslinger faces where the camera looks
+  (strafing and backpedalling), and still turns toward whatever the guns are shooting. Walls pull the camera in.
+  Options > Camera: style (over the shoulder / classic high orbit), left shoulder, distance and field of view.
 - **Tiny Tubbs (new crew):** a big, stout gunner who deserted Fort Perdition with its **Gatling gun**. +40 max health,
   +1 armor, slower. On the train he cooks (+15 max health, +0.3 regen for the rider).
 - **Gatling Gun (new weapon):** Tiny's signature gun. Spins up, then hoses lead at the nearest zombie; spins down when

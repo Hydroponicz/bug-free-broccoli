@@ -48,6 +48,7 @@ public static class DebugCommands
         ("Speed x1", "timescale 1"),
         ("Speed x3", "timescale 3"),
         ("Stats overlay", "overlay"),
+        ("Camera: shoulder/classic", "camera toggle"),
         ("Almanac", "almanac"),
         ("Walk the train", "train"),
         ("Talk to Pete", "hub use stoker"),
@@ -660,6 +661,31 @@ public static class DebugCommands
             Name = "dmgnumbers", Category = "Run & World", Usage = "[on|off]", Description = "Show/hide floating damage numbers.",
             Suggest = i => i == 0 ? new[] { "on", "off" } : null,
             Run = a => { Settings.DamageNumbers = OnOff(Arg(a, 0)) ?? !Settings.DamageNumbers; Settings.ApplyAndSave(); return Ok($"Damage numbers {(DamageNumber.Enabled ? "on" : "off")}"); },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "camera", Category = "Player", Usage = "[shoulder|classic|toggle|swap|distance <m>|fov <deg>]",
+            Description = "Camera on stops. 'shoulder' = over-the-shoulder shooter view (default), 'classic' = the old high orbit, 'swap' = other shoulder (Q in game), " +
+                          "'distance' = how far back the shoulder camera sits (2-7 m), 'fov' = field of view. Saved like the Options menu. No argument = show the settings.",
+            Suggest = i => i == 0 ? new[] { "shoulder", "classic", "toggle", "swap", "distance", "fov" } : i == 1 ? new[] { "2.5", "3.6", "5", "60", "72", "90" } : null,
+            Run = a =>
+            {
+                switch (Arg(a, 0, "").ToLowerInvariant())
+                {
+                    case "": break;
+                    case "shoulder": Settings.ShoulderCamera = true; break;
+                    case "classic": Settings.ShoulderCamera = false; break;
+                    case "toggle": Settings.ShoulderCamera = !Settings.ShoulderCamera; break;
+                    case "swap": Settings.LeftShoulder = !Settings.LeftShoulder; break;
+                    case "distance": Settings.CameraDistance = Mathf.Clamp(F(Arg(a, 1, "3.6")), 1.5f, 12f); break;
+                    case "fov": Settings.CameraFov = Mathf.Clamp(F(Arg(a, 1, "72")), 40f, 120f); break;
+                    default: return Err("shoulder, classic, swap, distance <m> or fov <deg>");
+                }
+                if (a.Length > 0) Settings.ApplyAndSave();
+                return Ok(Settings.ShoulderCamera
+                    ? $"Over the {(Settings.LeftShoulder ? "left" : "right")} shoulder, {Settings.CameraDistance:0.0} m back, FOV {Settings.CameraFov:0}"
+                    : "Classic high orbit camera");
+            },
         });
         c.Add(new DebugCommand
         {

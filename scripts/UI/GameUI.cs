@@ -327,7 +327,7 @@ public partial class GameUI : CanvasLayer
         v.AddChild(MakeButton("Quit", () => QuitPressed?.Invoke()));
         v.AddChild(new Control { CustomMinimumSize = new Vector2(0, 16) });
         v.AddChild(UiTheme.Label($"v{GameVersion.Current}", 14, new Color(0.7f, 0.62f, 0.5f), HorizontalAlignment.Left));
-        v.AddChild(UiTheme.Label("On the train: WASD / Left Stick walk, E / X use, Esc menu.\nOn a stop: Mouse / Right Stick look, Space / A jump.\nYour weapons fire automatically.", 15, new Color(0.85f, 0.78f, 0.65f), HorizontalAlignment.Left));
+        v.AddChild(UiTheme.Label("On the train: WASD / Left Stick walk, E / X use, Esc menu.\nOn a stop: Mouse / Right Stick look, Q swap shoulder, Space / A jump.\nYour weapons fire automatically.", 15, new Color(0.85f, 0.78f, 0.65f), HorizontalAlignment.Left));
     }
 
     // ---------- The train (walking around between stops) ----------

@@ -71,6 +71,12 @@ public partial class OptionsMenu : Control
         Slider("Mouse sensitivity", 0.2f, 3f, 0.05f, Settings.MouseSensitivity, x => Settings.MouseSensitivity = x, x => $"{x:0.00}x");
         Toggle("Invert look up/down", Settings.InvertY, x => Settings.InvertY = x);
 
+        Header("Camera");
+        Choice("Camera style", new[] { "Over the shoulder", "Classic (high orbit)" }, Settings.ShoulderCamera ? 0 : 1, i => Settings.ShoulderCamera = i == 0);
+        Toggle("Left shoulder (Q swaps in game)", Settings.LeftShoulder, x => Settings.LeftShoulder = x);
+        Slider("Shoulder camera distance", 2f, 7f, 0.1f, Settings.CameraDistance, x => Settings.CameraDistance = x, x => $"{x:0.0} m");
+        Slider("Field of view", 60f, 100f, 1f, Settings.CameraFov, x => Settings.CameraFov = x, x => $"{x:0} deg");
+
         Header("Video");
         Toggle("Fullscreen", Settings.Fullscreen, x => Settings.Fullscreen = x);
         Toggle("V-Sync", Settings.VSync, x => Settings.VSync = x);

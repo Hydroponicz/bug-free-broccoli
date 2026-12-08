@@ -15,6 +15,7 @@ public static class GameInput
     public const string Jump = "jump";
     public const string Pause = "pause_game";
     public const string Interact = "interact";
+    public const string SwapShoulder = "swap_shoulder";
 
     private static bool _registered;
 
@@ -38,6 +39,8 @@ public static class GameInput
         AddButton(Jump, JoyButton.A);
         AddButton(Pause, JoyButton.Start);
         AddButton(Interact, JoyButton.X);
+        AddKeys(SwapShoulder, Key.Q);
+        AddButton(SwapShoulder, JoyButton.RightStick);
     }
 
     private static void Ensure(string action)

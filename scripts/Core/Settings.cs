@@ -16,6 +16,11 @@ public static class Settings
     // Controls
     public static float MouseSensitivity = 1f;   // multiplier
     public static bool InvertY;
+    // Camera on stops
+    public static bool ShoulderCamera = true;     // false = classic high orbit
+    public static bool LeftShoulder;
+    public static float CameraDistance = 3.6f;    // over-the-shoulder distance, metres
+    public static float CameraFov = 72f;
     // Video
     public static bool Fullscreen;
     public static bool VSync = true;
@@ -44,6 +49,10 @@ public static class Settings
         {
             MouseSensitivity = (float)cfg.GetValue("controls", "mouse_sensitivity", MouseSensitivity);
             InvertY = (bool)cfg.GetValue("controls", "invert_y", InvertY);
+            ShoulderCamera = (bool)cfg.GetValue("camera", "shoulder", ShoulderCamera);
+            LeftShoulder = (bool)cfg.GetValue("camera", "left_shoulder", LeftShoulder);
+            CameraDistance = (float)cfg.GetValue("camera", "distance", CameraDistance);
+            CameraFov = (float)cfg.GetValue("camera", "fov", CameraFov);
             Fullscreen = (bool)cfg.GetValue("video", "fullscreen", Fullscreen);
             VSync = (bool)cfg.GetValue("video", "vsync", VSync);
             MasterVolume = (float)cfg.GetValue("audio", "master_volume", MasterVolume);
@@ -64,6 +73,10 @@ public static class Settings
         var cfg = new ConfigFile();
         cfg.SetValue("controls", "mouse_sensitivity", MouseSensitivity);
         cfg.SetValue("controls", "invert_y", InvertY);
+        cfg.SetValue("camera", "shoulder", ShoulderCamera);
+        cfg.SetValue("camera", "left_shoulder", LeftShoulder);
+        cfg.SetValue("camera", "distance", CameraDistance);
+        cfg.SetValue("camera", "fov", CameraFov);
         cfg.SetValue("video", "fullscreen", Fullscreen);
         cfg.SetValue("video", "vsync", VSync);
         cfg.SetValue("audio", "master_volume", MasterVolume);
@@ -89,6 +102,10 @@ public static class Settings
     {
         CameraRig.MouseSensitivity = 0.0025f * MouseSensitivity;
         CameraRig.InvertY = InvertY;
+        CameraRig.Shoulder = ShoulderCamera;
+        CameraRig.ShoulderSide = LeftShoulder ? -1f : 1f;
+        CameraRig.ShoulderDistance = CameraDistance;
+        CameraRig.ShoulderFov = CameraFov;
         DamageNumber.Enabled = DamageNumbers;
 
         var wantMode = Fullscreen ? DisplayServer.WindowMode.Fullscreen : DisplayServer.WindowMode.Windowed;
@@ -108,7 +125,8 @@ public static class Settings
 
     public static void ResetToDefaults()
     {
-        MouseSensitivity = 1f; InvertY = false; Fullscreen = false; VSync = true; MasterVolume = 0.8f;
+        MouseSensitivity = 1f; InvertY = false;
+        ShoulderCamera = true; LeftShoulder = false; CameraDistance = 3.6f; CameraFov = 72f; Fullscreen = false; VSync = true; MasterVolume = 0.8f;
         EffectsVolume = 1f; MenuVolume = 0.8f; AmbienceVolume = 0.6f;
         DamageNumbers = true; HealthBars = HealthBarMode.OnDamage;
         Ragdolls = true; CorpseLifetime = 30f; MaxCorpses = 60;

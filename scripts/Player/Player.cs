@@ -169,7 +169,10 @@ public partial class Player : CharacterBody3D
 
         // Face what we're shooting at for a moment after firing, otherwise face where we're moving.
         _aimFacingTimer -= dt;
-        Vector3 look = _aimFacingTimer > 0f ? _aimFacing : (dir.LengthSquared() > 0.01f ? dir : Vector3.Zero);
+        // Over the shoulder, the body faces where the camera looks while you move (strafe / backpedal),
+        // like a shooter. With the classic camera it turns to face where it's walking.
+        Vector3 moveLook = dir.LengthSquared() > 0.01f ? (CameraRig.Shoulder && Rig != null ? Rig.FlatForward : dir) : Vector3.Zero;
+        Vector3 look = _aimFacingTimer > 0f ? _aimFacing : moveLook;
         if (look != Vector3.Zero)
         {
             float targetYaw = Mathf.Atan2(look.X, look.Z);
