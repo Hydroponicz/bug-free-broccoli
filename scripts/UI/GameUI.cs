@@ -13,9 +13,13 @@ public partial class GameUI : CanvasLayer
     public event Action TitlePressed;
     public event Action QuitPressed;
     public event Action<UpgradeOption> UpgradeChosen;
+    public event Action ShopCloseRequested;
 
     private Control _root;
     private Control _hud, _title, _levelUp, _pause, _gameOver;
+    private ShopMenu _shop;
+    private Label _moneyLabel, _traderPrompt, _traderTimer;
+    private Control _traderArrow;
     private ProgressBar _hpBar, _xpBar;
     private Label _hpLabel, _levelLabel, _timeLabel, _killsLabel, _loadoutLabel, _announce;
     private ColorRect _damageFlash;
@@ -37,6 +41,9 @@ public partial class GameUI : CanvasLayer
         BuildLevelUp();
         BuildPause();
         BuildGameOver();
+        _shop = new ShopMenu();
+        _shop.CloseRequested += () => ShopCloseRequested?.Invoke();
+        _root.AddChild(_shop);
         HideAll();
     }
 
@@ -74,6 +81,34 @@ public partial class GameUI : CanvasLayer
         _killsLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
         _killsLabel.OffsetLeft = -260; _killsLabel.OffsetRight = -18; _killsLabel.OffsetTop = 32;
         _hud.AddChild(_killsLabel);
+
+        _moneyLabel = UiTheme.Label("$0", 24, new Color(0.85f, 0.9f, 1f), HorizontalAlignment.Right);
+        _moneyLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
+        _moneyLabel.OffsetLeft = -260; _moneyLabel.OffsetRight = -18; _moneyLabel.OffsetTop = 62;
+        _hud.AddChild(_moneyLabel);
+
+        _traderTimer = UiTheme.Label("", 18, UiTheme.GoldText, HorizontalAlignment.Right);
+        _traderTimer.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
+        _traderTimer.OffsetLeft = -360; _traderTimer.OffsetRight = -18; _traderTimer.OffsetTop = 94;
+        _hud.AddChild(_traderTimer);
+
+        _traderPrompt = UiTheme.Label("", 26, UiTheme.GoldText);
+        _traderPrompt.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterBottom);
+        _traderPrompt.OffsetTop = -150; _traderPrompt.OffsetBottom = -110; _traderPrompt.OffsetLeft = -400; _traderPrompt.OffsetRight = 400;
+        _hud.AddChild(_traderPrompt);
+
+        // Edge-of-screen arrow pointing at the trader's wagon when it's off-screen
+        _traderArrow = new Control { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _traderArrow.AddChild(new Polygon2D
+        {
+            Polygon = new[] { new Vector2(22, 0), new Vector2(-12, -14), new Vector2(-4, 0), new Vector2(-12, 14) },
+            Color = UiTheme.GoldText,
+        });
+        var arrowLabel = UiTheme.Label("$", 22, UiTheme.GoldText);
+        arrowLabel.Position = new Vector2(-40, -16);
+        arrowLabel.Size = new Vector2(20, 30);
+        _traderArrow.AddChild(arrowLabel);
+        _hud.AddChild(_traderArrow);
 
         _announce = UiTheme.Label("", 42, UiTheme.Blood);
         _announce.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
@@ -116,6 +151,50 @@ public partial class GameUI : CanvasLayer
         var c = _damageFlash.Color;
         c.A = Mathf.Max(0f, c.A - (float)GetProcessDeltaTime() * 1.5f);
         _damageFlash.Color = c;
+    }
+
+    /// <summary>Money counter, "press E" prompt, departure timer and the off-screen arrow.</summary>
+    public void UpdateTrader(Player p, Trader trader, Camera3D cam)
+    {
+        _moneyLabel.Text = $"${p.Money}";
+        bool parked = trader != null && IsInstanceValid(trader) && trader.State == Trader.Phase.Parked;
+        bool inRange = parked && trader.PlayerInRange(p.GlobalPosition);
+        _traderPrompt.Text = inRange ? $"[E]  Trade with {TraderStock.TraderName}" : "";
+
+        if (parked) _traderTimer.Text = $"Doc leaves in {Mathf.CeilToInt(trader.TimeLeft)}s";
+        else if (trader != null && IsInstanceValid(trader) && trader.State == Trader.Phase.Arriving) _traderTimer.Text = "Doc's wagon is rolling in...";
+        else _traderTimer.Text = "";
+
+        _traderArrow.Visible = false;
+        if (trader == null || !IsInstanceValid(trader) || trader.State == Trader.Phase.Leaving || cam == null || inRange) return;
+
+        var target = trader.GlobalPosition + new Vector3(0, 2f, 0);
+        var size = GetViewport().GetVisibleRect().Size;
+        var center = size / 2f;
+        bool behind = cam.IsPositionBehind(target);
+        var screen = cam.UnprojectPosition(target);
+        if (behind) screen = center - (screen - center) * 1000f; // mirror so the arrow points the right way
+        const float margin = 60f;
+        bool onScreen = !behind && screen.X > margin && screen.X < size.X - margin && screen.Y > margin && screen.Y < size.Y - margin;
+        if (onScreen) return;
+
+        var dir = (screen - center).Normalized();
+        if (dir == Vector2.Zero) dir = Vector2.Up;
+        // Push the arrow out to the screen edge along dir
+        float tx = dir.X != 0 ? (center.X - margin) / Mathf.Abs(dir.X) : float.MaxValue;
+        float ty = dir.Y != 0 ? (center.Y - margin) / Mathf.Abs(dir.Y) : float.MaxValue;
+        _traderArrow.Position = center + dir * Mathf.Min(tx, ty);
+        _traderArrow.Rotation = dir.Angle();
+        _traderArrow.Visible = true;
+    }
+
+    public void ShowShop(Trader trader, ShopContext ctx)
+    {
+        HideAll();
+        _hud.Visible = true;
+        _traderPrompt.Text = "";
+        _shop.Visible = true;
+        _shop.Open(trader, ctx);
     }
 
     public void FlashDamage() => _damageFlash.Color = new Color(0.6f, 0f, 0f, 0.35f);
@@ -283,6 +362,7 @@ public partial class GameUI : CanvasLayer
     private void HideAll()
     {
         _hud.Visible = _title.Visible = _levelUp.Visible = _pause.Visible = _gameOver.Visible = false;
+        if (_shop != null) _shop.Visible = false;
     }
 
     // ---------- Helpers ----------

@@ -24,6 +24,7 @@ All art is placeholder geometry built in code, so you don't need to import any a
 | Move | WASD / arrow keys | Left stick |
 | Look | Mouse | Right stick |
 | Jump | Space | A |
+| Trade with Doc (when near his wagon) | E | X |
 | Pause | Esc / P | Start |
 | Pick level-up reward | 1 / 2 / 3 or click | D-pad + A |
 | Debug console / stats overlay | F1 or ` / F3 | (not available) |
@@ -34,7 +35,9 @@ All art is placeholder geometry built in code, so you don't need to import any a
 - **Zombies**: Zombie Cowpoke, Rotting Coyote (fast), Zombie Miner (tank), and **The Undertaker** boss every 4 minutes.
 - **Events**: a ring-shaped horde rises around you every minute.
 - **Perks**: Thick Duster, Silver Spurs, Steady Hand, Quick Draw, Black Powder, Bandolier, Prospector's Pan, Snake Oil, Tin Star, Farmer's Almanac.
-- **Pickups**: gold nuggets (XP), whiskey (heal), lucky horseshoe (pulls in all gold).
+- **Pickups**: gold nuggets (XP), silver dollars (money), whiskey (heal), lucky horseshoe (pulls in all gold and silver).
+- **Doc Pettigrew's Miracle Tonics**: a snake-oil salesman rolls in with his barred stagecoach at 3:00, 6:00 and 9:00.
+  Walk up and press **E** to buy tonics with silver dollars (the game pauses while you shop). He leaves after 60 seconds.
 - **Night to dawn**: the sky and sun shift from midnight to sunrise over the run.
 - Title, HUD, level-up, pause and game-over screens. The game auto-pauses when the window loses focus.
 
@@ -49,6 +52,7 @@ scripts/Enemies/          Zombie types, zombie logic, manager (spatial grid), sp
 scripts/Weapons/          Weapon base class + each weapon and projectile
 scripts/Pickups/          XP nuggets and other drops
 scripts/Upgrades/         Level-up choices (weapons + perks)
+scripts/Trader/           Doc Pettigrew's stagecoach, visit schedule and wares
 scripts/UI/               HUD and menus
 scripts/Debug/            Debug console + all debug commands (update with every feature!)
 docs/                     Branch workflow, Steam release checklist, roadmap
@@ -57,7 +61,8 @@ docs/                     Branch workflow, Steam release checklist, roadmap
 **Adding content**
 - New weapon: subclass `Weapon`, then add one line to `UpgradeDatabase.WeaponFactories`.
 - New perk: add one line to `UpgradeDatabase.Passives`.
-- New zombie: add an `EnemyDef` in `EnemyDef.cs` and use it in `Spawner.PickType`.
+- New zombie: add an `EnemyDef` in `EnemyDef.cs`, list it in `EnemyDef.All` and use it in `Spawner.PickType`.
+- New item for Doc's shop: add one `Ware` to `TraderStock.Catalogue`.
 
 ## Debug console
 

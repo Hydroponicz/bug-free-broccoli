@@ -3,7 +3,7 @@ using Godot;
 
 namespace GravedustGulch;
 
-/// <summary>Gold nuggets (XP), whiskey (heal) and lucky horseshoes (vacuum all gold).</summary>
+/// <summary>Gold nuggets (XP), silver dollars (money), whiskey (heal) and lucky horseshoes (vacuum all gold).</summary>
 public partial class PickupManager : Node3D
 {
     public Player Player;
@@ -21,13 +21,23 @@ public partial class PickupManager : Node3D
     public void MagnetizeAll()
     {
         foreach (var p in _pickups)
-            if (p.Kind == PickupKind.Nugget) p.Magnetized = true;
+            if (p.Kind is PickupKind.Nugget or PickupKind.Dollar) p.Magnetized = true;
     }
 
     public void DropFrom(Enemy e)
     {
         var pos = e.GlobalPosition;
         SpawnNugget(pos, e.Def.Xp);
+        if (_rng.Randf() < e.Def.DollarChance)
+        {
+            // Bosses scatter a pile of coins; regular zombies drop one coin worth Def.Dollars.
+            int coins = e.Def.IsBoss ? 8 : 1;
+            for (int i = 0; i < coins; i++)
+            {
+                int value = e.Def.IsBoss ? Mathf.CeilToInt(e.Def.Dollars / (float)coins) : e.Def.Dollars;
+                Spawn(PickupKind.Dollar, pos + new Vector3(_rng.RandfRange(-1.5f, 1.5f), 0, _rng.RandfRange(-1.5f, 1.5f)), value);
+            }
+        }
         if (e.Def.IsBoss)
         {
             for (int i = 0; i < 12; i++)
@@ -62,6 +72,10 @@ public partial class PickupManager : Node3D
                 bool big = value >= 5;
                 Art.Add(p, Art.BoxMesh(Vector3.One * (big ? 0.38f : 0.24f)), Art.Mat(big ? new Color(1f, 0.55f, 0.2f) : Art.Gold, true, 1.2f),
                     Vector3.Zero, new Vector3(35, 0, 35), null, false);
+                break;
+            case PickupKind.Dollar:
+                Art.Add(p, Art.CylMesh(0.2f, 0.2f, 0.05f, 16), Art.Mat(new Color(0.85f, 0.88f, 0.95f), true, 1.4f),
+                    Vector3.Zero, new Vector3(90, 0, 0), value >= 3 ? Vector3.One * 1.35f : null, false);
                 break;
             case PickupKind.Whiskey:
                 Art.Add(p, Art.CylMesh(0.14f, 0.16f, 0.45f), Art.Mat(new Color(0.55f, 0.3f, 0.1f), true, 0.6f), Vector3.Zero, null, null, false);
@@ -111,13 +125,15 @@ public partial class PickupManager : Node3D
                 _nuggetCount--;
                 Player.AddXp(p.Value);
                 break;
+            case PickupKind.Dollar:
+                Player.AddMoney(Mathf.RoundToInt(p.Value));
+                break;
             case PickupKind.Whiskey:
                 Player.Heal(p.Value);
                 DamageNumber.Spawn(this, Player.GlobalPosition + new Vector3(0, 2.5f, 0), p.Value, false);
                 break;
             case PickupKind.Horseshoe:
-                foreach (var other in _pickups)
-                    if (other.Kind == PickupKind.Nugget) other.Magnetized = true;
+                MagnetizeAll();
                 break;
         }
         p.QueueFree();

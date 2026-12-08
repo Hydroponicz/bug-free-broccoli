@@ -17,6 +17,11 @@ public class EnemyDef
     public float KnockbackResist; // 0..1
     /// <summary>How hard this zombie shoves the player when they bump (0 = not at all, 1 = player gets all of it).</summary>
     public float PushStrength = 0.35f;
+    /// <summary>Chance to drop silver dollars, and how many.</summary>
+    public float DollarChance = 0.1f;
+    public int Dollars = 1;
+    /// <summary>Colour this zombie glows in debug x-ray mode.</summary>
+    public Godot.Color XrayColor = new(1f, 0.2f, 0.2f);
     public bool IsBoss;
     public Action<Node3D> BuildModel;
 
@@ -49,7 +54,7 @@ public class EnemyDef
 
     public static readonly EnemyDef Coyote = new()
     {
-        Key = "coyote", Name = "Rotting Coyote", MaxHp = 8, Speed = 5.2f, Damage = 6, Radius = 0.4f, Height = 1.0f, Xp = 1, PushStrength = 0.2f,
+        Key = "coyote", Name = "Rotting Coyote", MaxHp = 8, Speed = 5.2f, Damage = 6, Radius = 0.4f, Height = 1.0f, Xp = 1, PushStrength = 0.2f, DollarChance = 0.08f, XrayColor = new Color(1f, 0.6f, 0.1f),
         BuildModel = m =>
         {
             var fur = new Color(0.45f, 0.38f, 0.30f);
@@ -69,7 +74,7 @@ public class EnemyDef
 
     public static readonly EnemyDef Miner = new()
     {
-        Key = "miner", Name = "Zombie Miner", MaxHp = 70, Speed = 1.9f, Damage = 16, Radius = 0.7f, Height = 2.4f, Xp = 5, KnockbackResist = 0.7f, PushStrength = 0.6f,
+        Key = "miner", Name = "Zombie Miner", MaxHp = 70, Speed = 1.9f, Damage = 16, Radius = 0.7f, Height = 2.4f, Xp = 5, KnockbackResist = 0.7f, PushStrength = 0.6f, DollarChance = 0.45f, Dollars = 3, XrayColor = new Color(0.75f, 0.3f, 1f),
         BuildModel = m =>
         {
             m.Scale = Vector3.One * 1.35f;
@@ -92,7 +97,7 @@ public class EnemyDef
 
     public static readonly EnemyDef Undertaker = new()
     {
-        Key = "undertaker", Name = "The Undertaker", MaxHp = 900, Speed = 2.4f, Damage = 30, Radius = 1.2f, Height = 4.5f, Xp = 60, KnockbackResist = 0.95f, IsBoss = true, PushStrength = 0.85f,
+        Key = "undertaker", Name = "The Undertaker", MaxHp = 900, Speed = 2.4f, Damage = 30, Radius = 1.2f, Height = 4.5f, Xp = 60, KnockbackResist = 0.95f, IsBoss = true, PushStrength = 0.85f, DollarChance = 1f, Dollars = 25, XrayColor = new Color(0.3f, 1f, 0.4f),
         BuildModel = m =>
         {
             m.Scale = Vector3.One * 2.2f;

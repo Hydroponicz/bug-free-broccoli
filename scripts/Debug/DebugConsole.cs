@@ -307,6 +307,15 @@ public partial class DebugConsole : CanvasLayer
             $"state {Main.StateName}   time {t / 60:00}:{t % 60:00}   timescale x{Engine.TimeScale:0.##}\n" +
             $"zombies {Main.Enemies.Count}   pickups {Main.Pickups.Count}   kills {Main.Kills}   spawning {(Main.Spawner.Enabled ? "on" : "OFF")}\n" +
             $"player ({pos.X:0.0}, {pos.Y:0.0}, {pos.Z:0.0})   hp {p.Health:0}/{p.Stats.MaxHealth:0}   lvl {p.Level}" +
-            $"   xp {p.Xp:0}/{p.XpToNext:0}{(p.GodMode ? "   GOD MODE" : "")}";
+            $"   xp {p.Xp:0}/{p.XpToNext:0}   ${p.Money}{(p.GodMode ? "   GOD MODE" : "")}{(XRay.Enabled ? "   X-RAY" : "")}\n" +
+            TraderLine();
+    }
+
+    private string TraderLine()
+    {
+        var t = Main.Traders.Current;
+        if (t != null && IsInstanceValid(t)) return $"trader: visit {t.Visit} {t.State}  leaves in {Mathf.CeilToInt(t.TimeLeft)}s  stock {t.Stock.Count(s => !s.Sold)}/{t.Stock.Count}";
+        var next = Main.Traders.NextVisitTime;
+        return next.HasValue ? $"trader: next visit at {(int)next.Value / 60}:{(int)next.Value % 60:00}" : "trader: no more visits";
     }
 }

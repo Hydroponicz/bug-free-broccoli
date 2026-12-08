@@ -4,14 +4,17 @@ namespace GravedustGulch;
 
 /// <summary>
 /// Entry point (attached to scenes/Main.tscn). Builds the world, wires systems together
-/// and runs the game state machine: Title -> Playing <-> (LevelUp | Paused) -> GameOver.
+/// and runs the game state machine: Title -> Playing <-> (LevelUp | Paused | Shop) -> GameOver.
 /// </summary>
 public partial class Main : Node3D
 {
     /// <summary>Length of a run. Survive this long to see the dawn.</summary>
     public const float RunLength = 15f * 60f;
 
-    private enum State { Title, Playing, LevelUp, Paused, GameOver }
+    private enum State { Title, Playing, LevelUp, Paused, Shop, GameOver }
+
+    /// <summary>Invulnerability after leaving the shop, so you don't step out into a free hit.</summary>
+    private const float ShopExitGrace = 1.5f;
 
     private static bool _skipTitleOnReload;
 
@@ -23,6 +26,7 @@ public partial class Main : Node3D
     private EnemyManager _enemies;
     private PickupManager _pickups;
     private Spawner _spawner;
+    private TraderManager _traders;
     private GameUI _ui;
     private readonly RandomNumberGenerator _rng = new();
 
@@ -39,6 +43,7 @@ public partial class Main : Node3D
     public EnemyManager Enemies => _enemies;
     public PickupManager Pickups => _pickups;
     public Spawner Spawner => _spawner;
+    public TraderManager Traders => _traders;
     public Arena Arena => _arena;
     public Node3D World => _world;
     public GameUI UI => _ui;
@@ -50,12 +55,13 @@ public partial class Main : Node3D
     {
         _runTime = Mathf.Clamp(seconds, 0f, RunLength);
         _spawner.SyncToTime(_runTime);
+        _traders.SyncToTime(_runTime);
         _arena.SetTimeOfDay(_runTime / RunLength);
     }
 
     public void DebugEndRun(bool won)
     {
-        if (_state == State.Playing || _state == State.Paused || _state == State.LevelUp) EndRun(won);
+        if (_state is State.Playing or State.Paused or State.LevelUp or State.Shop) EndRun(won);
     }
 
     public void DebugRestart() => Reload(skipTitle: true);
@@ -96,6 +102,9 @@ public partial class Main : Node3D
         _spawner = new Spawner { Name = "Spawner", Enemies = _enemies, Player = _player, RunTime = () => _runTime };
         _world.AddChild(_spawner);
 
+        _traders = new TraderManager { Name = "Traders", Arena = _arena, Player = _player, World = _world, RunTime = () => _runTime };
+        _world.AddChild(_traders);
+
         _ui = new GameUI { Name = "UI" };
         AddChild(_ui);
 
@@ -104,6 +113,8 @@ public partial class Main : Node3D
         _player.Died += OnPlayerDied;
         _player.Damaged += _ => _ui.FlashDamage();
         _spawner.Announce += text => _ui.Announce(text);
+        _traders.Announce += text => _ui.Announce(text);
+        _ui.ShopCloseRequested += CloseShop;
         _ui.StartPressed += StartRun;
         _ui.ResumePressed += Resume;
         _ui.RestartPressed += () => Reload(skipTitle: true);
@@ -161,6 +172,7 @@ public partial class Main : Node3D
         if (_smokeTest) SmokeTestTick();
         _arena.SetTimeOfDay(_runTime / RunLength);
         _ui.UpdateHud(_player, _runTime, _kills);
+        _ui.UpdateTrader(_player, _traders.Current, _rig.Camera);
 
         if (_runTime >= RunLength)
         {
@@ -174,6 +186,17 @@ public partial class Main : Node3D
     public override void _UnhandledInput(InputEvent e)
     {
         if (DebugConsole.IsOpen) return;
+        if (_state == State.Shop && (e.IsActionPressed(GameInput.Pause) || e.IsActionPressed(GameInput.Interact)))
+        {
+            CloseShop();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (_state == State.Playing && e.IsActionPressed(GameInput.Interact) && TryOpenShop())
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (e.IsActionPressed(GameInput.Pause))
         {
             if (_state == State.Playing) Pause();
@@ -208,6 +231,34 @@ public partial class Main : Node3D
         _state = State.Playing;
         GetTree().Paused = false;
         Input.MouseMode = Input.MouseModeEnum.Captured;
+        _ui.ShowHud();
+    }
+
+    private bool TryOpenShop()
+    {
+        var trader = _traders.Current;
+        if (trader == null || !IsInstanceValid(trader) || !trader.PlayerInRange(_player.GlobalPosition) || _player.IsDead)
+            return false;
+        OpenShop(trader);
+        return true;
+    }
+
+    /// <summary>Open Doc's shop (also used by the debug console). The game pauses while shopping.</summary>
+    public void OpenShop(Trader trader)
+    {
+        _state = State.Shop;
+        GetTree().Paused = true;
+        Input.MouseMode = Input.MouseModeEnum.Visible;
+        _ui.ShowShop(trader, new ShopContext { Player = _player, Enemies = _enemies, World = _world, Rng = _rng });
+    }
+
+    private void CloseShop()
+    {
+        if (_state != State.Shop) return;
+        _state = State.Playing;
+        GetTree().Paused = false;
+        Input.MouseMode = Input.MouseModeEnum.Captured;
+        _player.GrantInvulnerability(ShopExitGrace);
         _ui.ShowHud();
     }
 

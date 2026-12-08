@@ -22,6 +22,8 @@ public static class DebugCommands
     public static readonly (string Label, string Command)[] QuickActions =
     {
         ("God mode", "god"),
+        ("X-ray", "xray"),
+        ("X-ray + HP", "xray labels"),
         ("Heal full", "heal"),
         ("+1 Level", "level 1"),
         ("+5 Levels", "level 5"),
@@ -29,6 +31,9 @@ public static class DebugCommands
         ("Max weapons", "maxweapons"),
         ("All perks", "perk all"),
         ("Magnet gold", "magnet"),
+        ("+$100", "money 100"),
+        ("Trader here", "trader here"),
+        ("Open shop", "shop"),
         ("Spawn horde", "horde"),
         ("Spawn boss", "spawn undertaker"),
         ("10 Miners", "spawn miner 10"),
@@ -102,16 +107,17 @@ public static class DebugCommands
         });
         c.Add(new DebugCommand
         {
-            Name = "list", Category = "General", Usage = "<weapons|perks|zombies|stats>",
-            Description = "List the ids you can use with give / perk / spawn / set.",
-            Suggest = i => i == 0 ? new[] { "weapons", "perks", "zombies", "stats" } : null,
+            Name = "list", Category = "General", Usage = "<weapons|perks|zombies|stats|wares>",
+            Description = "List the ids you can use with give / perk / spawn / set / restock.",
+            Suggest = i => i == 0 ? new[] { "weapons", "perks", "zombies", "stats", "wares" } : null,
             Run = a => Arg(a, 0, "")?.ToLowerInvariant() switch
             {
                 "weapons" => string.Join("\n", UpgradeDatabase.WeaponFactories.Select(w => $"  {w.Key,-12} {w.Name} - {w.Description}")),
                 "perks" => string.Join("\n", UpgradeDatabase.Passives.Select(p => $"  {p.Id,-12} {p.Title} ({p.Text}, max {p.MaxLevel})")),
                 "zombies" => string.Join("\n", EnemyDef.All.Select(e => $"  {e.Key,-12} {e.Name}  hp {e.MaxHp}  speed {e.Speed}  dmg {e.Damage}")),
+                "wares" => string.Join("\n", TraderStock.Catalogue.Select(w => $"  {w.Id,-14} {w.Name} - ${w.BasePrice} base (visit {w.MinVisit}+) - {w.Description}")),
                 "stats" => string.Join("\n", StatFields.Select(f => $"  {f.Name.ToLowerInvariant(),-16} = {f.GetValue(m.Player.Stats)}")),
-                _ => Err("Use: list weapons | perks | zombies | stats"),
+                _ => Err("Use: list weapons | perks | zombies | stats | wares"),
             },
         });
 
@@ -261,6 +267,87 @@ public static class DebugCommands
         {
             Name = "maxzombies", Category = "Zombies", Usage = "<count>", Description = $"Zombie cap for automatic spawning (performance testing).",
             Run = a => { m.Spawner.MaxEnemies = I(a[0]); return Ok($"Max zombies = {m.Spawner.MaxEnemies}"); },
+        });
+
+        c.Add(new DebugCommand
+        {
+            Name = "xray", Category = "Zombies", Usage = "[on|off|labels]",
+            Description = "See every zombie (and Doc's wagon) through walls, colour-coded by type. 'labels' adds name + HP.",
+            Suggest = i => i == 0 ? new[] { "on", "off", "labels" } : null,
+            Run = a =>
+            {
+                var arg = Arg(a, 0)?.ToLowerInvariant();
+                if (arg == "labels") { XRay.Enabled = true; XRay.Labels = !XRay.Labels; }
+                else { XRay.Enabled = OnOff(arg) ?? !XRay.Enabled; if (!XRay.Enabled) XRay.Labels = false; }
+                m.Enemies.RefreshXray();
+                m.Traders.Current?.SetXray(XRay.Enabled);
+                string legend = string.Join("  ", EnemyDef.All.Select(d => $"[color=#{d.XrayColor.ToHtml(false)}]{d.Name}[/color]")) + "  [color=#4de6ff]Trader[/color]";
+                return Ok($"X-ray {(XRay.Enabled ? "ON" : "off")}{(XRay.Labels ? " with labels" : "")}") + (XRay.Enabled ? "\n  " + legend : "");
+            },
+        });
+
+        // ------------------------------------------------------------ Trader & money
+        c.Add(new DebugCommand
+        {
+            Name = "money", Category = "Trader & Money", Usage = "<amount>",
+            Description = "Add silver dollars (negative to remove).",
+            Suggest = i => i == 0 ? new[] { "50", "100", "500" } : null,
+            Run = a => { m.Player.AddMoney(I(a[0])); return Ok($"Purse: ${m.Player.Money}"); },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "trader", Category = "Trader & Money", Usage = "[now|here|leave|status]",
+            Description = "'now' = wagon drives in, 'here' = appears parked next to you, 'leave' = sends it off, 'status' = info.",
+            Suggest = i => i == 0 ? new[] { "now", "here", "leave", "status" } : null,
+            Run = a =>
+            {
+                var t = m.Traders.Current;
+                switch (Arg(a, 0, "status").ToLowerInvariant())
+                {
+                    case "now": m.Traders.SpawnTrader(); return Ok("Doc's wagon is on its way.");
+                    case "here": m.Traders.SpawnTrader(immediate: true); return Ok("Doc is parked nearby. Walk up and press E (or use 'shop').");
+                    case "leave":
+                        if (t == null) return Err("No trader on the map.");
+                        m.Traders.SendAway(); return Ok("Doc rides off.");
+                    default:
+                        var next = m.Traders.NextVisitTime;
+                        string schedule = $"Visits at {string.Join(", ", TraderManager.VisitTimes.Select(s => $"{(int)s / 60}:{(int)s % 60:00}"))}. " +
+                                          (next.HasValue ? $"Next at {(int)next.Value / 60}:{(int)next.Value % 60:00}." : "No more visits this run.");
+                        if (t == null) return Ok("No trader on the map. ") + schedule;
+                        var stock = string.Join("\n", t.Stock.Select(s => $"    {s.Name} - ${s.Price}{(s.Sold ? " (SOLD)" : "")}"));
+                        return Ok($"Visit {t.Visit}, {t.State}, leaves in {Mathf.CeilToInt(t.TimeLeft)}s, at ({t.GlobalPosition.X:0}, {t.GlobalPosition.Z:0}). ") +
+                               schedule + "\n  Stock:\n" + stock;
+                }
+            },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "shop", Category = "Trader & Money",
+            Description = "Open Doc's shop right now, wherever you are (brings him in if needed).",
+            Run = _ =>
+            {
+                if (m.StateName != "Playing") return Err("Start a run first (and close any menus).");
+                var t = m.Traders.Current;
+                if (t == null || t.State != Trader.Phase.Parked) t = m.Traders.SpawnTrader(immediate: true);
+                m.OpenShop(t);
+                return Ok("Shop opened. Close the console to browse.");
+            },
+        });
+        c.Add(new DebugCommand
+        {
+            Name = "restock", Category = "Trader & Money", Usage = "[item]",
+            Description = "Re-roll Doc's stock for free, or put one specific item on the shelf. See 'list wares'.",
+            Suggest = i => i == 0 ? TraderStock.Catalogue.Select(w => w.Id) : null,
+            Run = a =>
+            {
+                var t = m.Traders.Current;
+                if (t == null) return Err("No trader on the map. Try 'trader here'.");
+                if (a.Length == 0) { t.Stock = TraderStock.Roll(t.Visit, m.Player, new RandomNumberGenerator()); return Ok("Stock re-rolled."); }
+                var ware = TraderStock.Find(a[0]);
+                if (ware == null) return Err("Unknown item. Try 'list wares'.");
+                t.Stock.Add(TraderStock.MakeItem(ware, t.Visit));
+                return Ok($"Added {ware.Name} to the shelf.");
+            },
         });
 
         // ------------------------------------------------------------ Run & world

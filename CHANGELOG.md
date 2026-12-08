@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased (on `preview`)
+
+- **Doc Pettigrew's Miracle Tonics:** a snake-oil salesman arrives in a barred stagecoach at 3:00, 6:00 and 9:00,
+  parks near you for 60 seconds and sells: Snake Oil (full heal), Elixir of Vigor (+25 max HP), Gunsmith's Tonic
+  (+1 level to the weapon you pick), Crate of Dynamite (clears the area), Doc's Mystery Bottle (random!), and
+  Lucky Rabbit's Foot (free level-up, from the 2nd visit). Stock can be rerolled. The game pauses while you shop,
+  and you get 1.5 s of invulnerability when you step out. An arrow shows where he is when he's off-screen.
+- **Silver dollars:** new currency dropped by zombies (miners more often, the Undertaker drops a pile), shown on the HUD.
+- **Debug:** `xray` (see zombies through walls, colour-coded, optional HP labels), `money`, `trader`, `shop`,
+  `restock`, `list wares`, new quick actions, trader and money info in the F3 overlay.
+
 ## 0.0.1 (2026-12-08): first build
 
 The first playable version of Gravedust Gulch.

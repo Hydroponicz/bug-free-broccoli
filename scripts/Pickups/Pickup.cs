@@ -2,7 +2,7 @@ using Godot;
 
 namespace GravedustGulch;
 
-public enum PickupKind { Nugget, Whiskey, Horseshoe }
+public enum PickupKind { Nugget, Whiskey, Horseshoe, Dollar }
 
 public partial class Pickup : Node3D
 {

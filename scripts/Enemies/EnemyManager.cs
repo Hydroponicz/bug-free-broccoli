@@ -46,6 +46,12 @@ public partial class EnemyManager : Node3D
     }
 
     /// <summary>Kill every zombie (counts as kills and drops loot). Returns how many died.</summary>
+    /// <summary>Re-apply the debug x-ray setting to every live zombie.</summary>
+    public void RefreshXray()
+    {
+        foreach (var e in Enemies) if (!e.IsDead) e.SetXray(XRay.Enabled, XRay.Labels);
+    }
+
     public int KillAll()
     {
         var copy = Enemies.ToArray();

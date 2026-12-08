@@ -25,7 +25,7 @@ command, and it's printed in the console when you click it, so you pick up the c
 | `clear` | Clear the console |
 | `version` | Show game / Godot / .NET version and build type |
 | `overlay [on\|off]` | Stats overlay (same as F3) |
-| `list <weapons\|perks\|zombies\|stats>` | Show the ids you can use with other commands |
+| `list <weapons\|perks\|zombies\|stats\|wares>` | Show the ids you can use with other commands |
 
 ### Player
 | Command | What it does |
@@ -55,6 +55,18 @@ command, and it's printed in the console when you click it, so you pick up the c
 | `killall` | Kill every zombie (drops loot) |
 | `spawning [on\|off]` | Stop/start automatic spawning, so you can test in peace |
 | `maxzombies <count>` | Change the zombie cap (stress test performance) |
+| `xray [on\|off\|labels]` | **See every zombie through walls**, colour-coded: cowpoke red, coyote orange, miner purple, Undertaker green, Doc's wagon cyan. `xray labels` adds a name + HP readout above each one |
+
+### Trader & money
+| Command | What it does |
+|---|---|
+| `money <amount>` | Add silver dollars (negative removes) |
+| `trader now` | Doc's wagon drives in now |
+| `trader here` | Doc appears already parked next to you |
+| `trader leave` | Send him off |
+| `trader` / `trader status` | Where he is, how long he stays, his stock, and the visit schedule |
+| `shop` | Open Doc's shop instantly from anywhere (brings him in if needed) |
+| `restock [item]` | Free re-roll of his stock, or put a specific item on the shelf (`restock rabbitfoot`) |
 
 ### Run & world
 | Command | What it does |
@@ -74,6 +86,8 @@ command, and it's printed in the console when you click it, so you pick up the c
 - **Test a weapon in peace:** `spawning off; killall; weaponlevel scattergun 6; spawn cowpoke 40`
 - **Try a late-game build:** `god; time 12:00; give all; maxweapons; perk all 5`
 - **Boss fight:** `spawning off; killall; spawn undertaker`
+- **Test the trader:** `money 200; trader here` then walk up and press **E**, or just `money 200; shop`
+- **Hunt for zombies stuck behind buildings:** `xray labels`
 - **Performance test:** `god; maxzombies 600; spawn cowpoke 500` then press **F3**
 
 ## When is it available?

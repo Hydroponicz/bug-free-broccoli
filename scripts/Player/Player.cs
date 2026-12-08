@@ -18,6 +18,9 @@ public partial class Player : CharacterBody3D
     public float Xp { get; private set; }
     public float XpToNext { get; private set; } = XpForLevel(1);
     public int PendingLevelUps { get; set; }
+    /// <summary>Silver dollars, spent at Doc Pettigrew's wagon.</summary>
+    public int Money { get; private set; }
+    public event Action<int> MoneyChanged;
     public bool IsDead { get; private set; }
     /// <summary>Debug: ignore all damage.</summary>
     public bool GodMode;
@@ -207,6 +210,23 @@ public partial class Player : CharacterBody3D
         _iframes = 0f;
         TakeDamage(Health + Stats.Armor + 99999f);
     }
+
+    public void AddMoney(int amount)
+    {
+        Money = Mathf.Max(0, Money + amount);
+        MoneyChanged?.Invoke(Money);
+    }
+
+    /// <summary>Spend money if we have enough. Returns false (and spends nothing) otherwise.</summary>
+    public bool Spend(int amount)
+    {
+        if (amount > Money) return false;
+        AddMoney(-amount);
+        return true;
+    }
+
+    /// <summary>Brief invulnerability, e.g. after closing the trader's shop.</summary>
+    public void GrantInvulnerability(float seconds) => _iframes = Mathf.Max(_iframes, seconds);
 
     public void Heal(float amount) => Health = Mathf.Min(Stats.MaxHealth, Health + amount);
 

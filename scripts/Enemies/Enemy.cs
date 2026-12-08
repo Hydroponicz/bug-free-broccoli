@@ -24,6 +24,8 @@ public partial class Enemy : Node3D
     private float _riseTimer;
     private float _phase;
     private float _hitPunch;
+    private Label3D _xrayLabel;
+    private float _xrayLabelTimer;
     private const float RiseTime = 0.7f;
 
     public void Setup(EnemyDef def, float hpMult, float speedMult)
@@ -40,12 +42,38 @@ public partial class Enemy : Node3D
         AddChild(_model);
         def.BuildModel(_model);
         _model.Position = new Vector3(0, -Def.Height, 0);
+        if (XRay.Enabled) SetXray(true, XRay.Labels);
+    }
+
+    /// <summary>Debug x-ray: glow through walls, optionally with a name/HP label.</summary>
+    public void SetXray(bool on, bool labels)
+    {
+        XRay.Apply(_model, Def.XrayColor, on);
+        bool wantLabel = on && labels;
+        if (wantLabel && _xrayLabel == null)
+        {
+            _xrayLabel = XRay.MakeLabel(Def.XrayColor);
+            _xrayLabel.Position = new Vector3(0, Def.Height + 0.6f, 0);
+            AddChild(_xrayLabel);
+            UpdateXrayLabel();
+        }
+        else if (!wantLabel && _xrayLabel != null)
+        {
+            _xrayLabel.QueueFree();
+            _xrayLabel = null;
+        }
+    }
+
+    private void UpdateXrayLabel()
+    {
+        if (_xrayLabel != null) _xrayLabel.Text = $"{Def.Name}\n{Mathf.CeilToInt(Mathf.Max(Hp, 0))}/{Mathf.CeilToInt(MaxHp)}";
     }
 
     public void Tick(float dt, Player player, Arena arena)
     {
         if (IsDead) return;
         _phase += dt * (Speed * 2.2f);
+        if (_xrayLabel != null && (_xrayLabelTimer -= dt) <= 0f) { _xrayLabelTimer = 0.2f; UpdateXrayLabel(); }
 
         if (_riseTimer > 0f)
         {
