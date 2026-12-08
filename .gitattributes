@@ -1,0 +1,12 @@
+# Normalize line endings so Windows (GitHub Desktop) and Linux agree
+* text=auto eol=lf
+*.cs text eol=lf
+*.tscn text eol=lf
+*.tres text eol=lf
+*.godot text eol=lf
+*.png binary
+*.jpg binary
+*.ogg binary
+*.wav binary
+*.glb binary
+*.ttf binary

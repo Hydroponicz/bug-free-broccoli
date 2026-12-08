@@ -1,0 +1,31 @@
+# Godot 4
+.godot/
+.import/
+*.translation
+export_credentials.cfg
+
+# .NET / C#
+.mono/
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+
+# Exports / builds (keep builds out of git)
+builds/
+export/
+*.pck
+*.exe
+*.x86_64
+*.zip
+
+# Steam SDK (redistributable binaries are not committed)
+steam_appid.txt
+addons/steam_sdk/
+
+# OS
+.DS_Store
+Thumbs.db
